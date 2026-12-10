@@ -1,0 +1,16 @@
+{
+  "name": "smarttransit-rwanda",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SmartTransit Rwanda monorepo",
+  "workspaces": ["frontend", "backend"],
+  "scripts": {
+    "dev:frontend": "npm run dev --workspace frontend",
+    "dev:backend": "npm run dev --workspace backend",
+    "build": "npm run build --workspace frontend",
+    "start:backend": "npm run start --workspace backend"
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  }
+}
