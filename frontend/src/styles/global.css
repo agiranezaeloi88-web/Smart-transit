@@ -152,6 +152,34 @@ h1, h2, h3, p { overflow-wrap: break-word; }
 .route-card h3 span { color: #0a8879; }
 .route-card p { margin: 0; color: #71818a; font-size: 11px; line-height: 1.7; }
 
+.skip-link {
+  position: absolute; top: -48px; left: 16px; z-index: 20;
+  padding: 10px 14px; color: #fff; background: var(--deep); border-radius: 5px;
+}
+.skip-link:focus { top: 12px; }
+
+.how-section {
+  width: min(1160px, calc(100% - 64px));
+  margin: 0 auto;
+  padding: 20px 0 92px;
+}
+.steps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.step-card {
+  position: relative; min-height: 235px; padding: 25px;
+  background: #fff; border: 1px solid #e4ebe7; border-radius: 9px;
+}
+.step-number {
+  position: absolute; top: 22px; right: 22px;
+  color: #a4b6af; font: 800 11px Manrope, sans-serif; letter-spacing: 1px;
+}
+.step-icon {
+  width: 43px; height: 43px; display: grid; place-items: center;
+  margin-bottom: 24px; color: var(--teal); background: #eaf4f0;
+  border-radius: 10px; font: 700 23px Manrope, sans-serif;
+}
+.step-card h3 { margin: 0 0 10px; color: #1c3542; font: 800 17px Manrope, sans-serif; }
+.step-card p { max-width: 310px; margin: 0; color: #71818a; font-size: 12px; line-height: 1.8; }
+
 .partners-section {
   display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 50px;
   padding: 72px max(32px, calc((100% - 1160px) / 2)); background: #edf4f0;
@@ -207,6 +235,9 @@ h1, h2, h3, p { overflow-wrap: break-word; }
   .content-section { width: calc(100% - 48px); padding: 66px 0; }
   .section-heading { align-items: flex-start; flex-direction: column; }
   .route-grid { grid-template-columns: 1fr; }
+  .how-section { width: calc(100% - 48px); padding: 0 0 66px; }
+  .steps-grid { grid-template-columns: 1fr; }
+  .step-card { min-height: 0; }
   .route-art { height: 155px; }
   .partners-section { grid-template-columns: 1fr; gap: 28px; padding: 60px 24px; }
   .account-section { width: calc(100% - 48px); padding: 65px 0; align-items: flex-start; flex-direction: column; }
