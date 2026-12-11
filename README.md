@@ -23,15 +23,15 @@ The repository is at the foundation stage. Development is organized into small, 
 
 ## Branch workflow
 
-- `main` — stable release branch
-- `develop` — active feature development
-- `testing` — integration and acceptance testing
+- `main` — preserved original baseline; do not use for day-to-day development.
+- `smarttransit-clean-start` — clean rebuild and active development branch.
+- Feature branches can be created from `smarttransit-clean-start` when a task needs separate review.
 
-Changes should be developed in small commits, validated on `testing`, and merged into `main` only after review.
+Make small commits, test each chunk, and merge into `main` only after review and explicit approval.
 
 ## Local development
 
-See the frontend and backend READMEs for setup instructions. Never commit real credentials, API keys, OTP secrets, database passwords, or personal customer data. Use environment files based on the provided `.env.example` templates.
+See [docs/DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md) for the project structure, delivery sequence, and local setup instructions. Never commit real credentials, API keys, OTP secrets, database passwords, or personal customer data. Use environment files based on the provided `.env.example` templates.
 
 ## Product principles
 
