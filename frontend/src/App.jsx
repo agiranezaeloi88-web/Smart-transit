@@ -8,6 +8,7 @@ const partners = ['Stella', 'Virunga', 'RTCF', 'Horizon'];
 
 export default function App() {
   return (
+    <a className="skip-link" href="#main-content">Skip to content</a>
     <main className="site-shell" id="top">
       <header className="site-header">
         <a className="brand" href="#top" aria-label="SmartTransit Rwanda home">
@@ -18,6 +19,7 @@ export default function App() {
         <nav className="main-nav" aria-label="Main navigation">
           <a className="active" href="#top">Home</a>
           <a href="#routes">Popular routes</a>
+          <a href="#how-it-works">How it works</a>
           <a href="#partners">Transport agencies</a>
           <a href="#about">About us</a>
         </nav>
@@ -25,7 +27,7 @@ export default function App() {
         <a className="header-action" href="#account">Get started <span aria-hidden="true">↗</span></a>
       </header>
 
-      <section className="hero-section">
+      <section className="hero-section" id="main-content">
         <div className="hero-copy">
           <div className="eyebrow"><span className="eyebrow-line" /> YOUR JOURNEY, MADE SIMPLER</div>
           <h1>Move around Rwanda.<br /><span>With confidence.</span></h1>
@@ -104,6 +106,37 @@ export default function App() {
               </div>
             </article>
           ))}
+        </div>
+      </section>
+
+      <section className="how-section" id="how-it-works">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">A SIMPLE JOURNEY</p>
+            <h2>How SmartTransit will work.</h2>
+            <p className="section-description">A straightforward process designed to help passengers plan with more clarity.</p>
+          </div>
+          <span className="section-index">02 / THE PROCESS</span>
+        </div>
+        <div className="steps-grid">
+          <article className="step-card">
+            <span className="step-number">01</span>
+            <div className="step-icon" aria-hidden="true">◎</div>
+            <h3>Create your account</h3>
+            <p>Register with your name and a phone number or email address. Account verification will help protect access.</p>
+          </article>
+          <article className="step-card">
+            <span className="step-number">02</span>
+            <div className="step-icon" aria-hidden="true">⌕</div>
+            <h3>Explore your journey</h3>
+            <p>Review available routes, transport agencies and journey details as verified information is added.</p>
+          </article>
+          <article className="step-card">
+            <span className="step-number">03</span>
+            <div className="step-icon" aria-hidden="true">↗</div>
+            <h3>Get ready to travel</h3>
+            <p>Booking and digital tickets will be introduced after the account and journey features are ready.</p>
+          </article>
         </div>
       </section>
 
