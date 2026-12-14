@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 
@@ -15,10 +15,18 @@ const pool = new Pool({
 });
 
 try {
-  const migrationPath = new URL('../../database/001_create_users.sql', import.meta.url);
-  const sql = await readFile(fileURLToPath(migrationPath), 'utf8');
-  await pool.query(sql);
-  console.log('Database migration completed successfully.');
+  const directory = fileURLToPath(new URL('../../database/', import.meta.url));
+  const files = (await readdir(directory))
+    .filter((file) => /^\d+_.*\.sql$/.test(file))
+    .sort();
+
+  for (const file of files) {
+    const sql = await readFile(new URL(file, new URL('../../database/', import.meta.url)), 'utf8');
+    console.log(`Applying ${file}...`);
+    await pool.query(sql);
+  }
+
+  console.log('Database migrations completed successfully.');
 } catch (error) {
   console.error('Database migration failed:', error.message);
   process.exitCode = 1;
