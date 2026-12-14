@@ -5,10 +5,14 @@
   "description": "SmartTransit Rwanda monorepo",
   "workspaces": ["frontend", "backend"],
   "scripts": {
+    "dev": "concurrently -k -n API,WEB \"npm run dev:backend\" \"npm run dev:frontend\"",
     "dev:frontend": "npm run dev --workspace frontend",
     "dev:backend": "npm run dev --workspace backend",
     "build": "npm run build --workspace frontend",
     "start:backend": "npm run start --workspace backend"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
   },
   "engines": {
     "node": ">=20.19.0"
