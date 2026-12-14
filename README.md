@@ -1,10 +1,6 @@
 # SmartTransit Rwanda
 
-SmartTransit Rwanda is a multi-page transport discovery and booking platform project focused initially on Rwanda.
-
-## Project status
-
-The repository is at the foundation stage. Development is organized into small, reviewable chunks. Features are not considered complete until they have been tested.
+SmartTransit Rwanda is a transport discovery and booking platform project focused initially on Rwanda.
 
 ## Technology
 
@@ -21,6 +17,29 @@ The repository is at the foundation stage. Development is organized into small, 
 - `tests/` — automated tests
 - `docs/` — product and technical documentation
 
+## Run the project
+
+Use Node.js 20.19 or newer. From the repository root, run:
+
+```bash
+npm install
+npm run dev
+```
+
+The root development command starts the frontend and backend together. The Vite frontend runs on its normal development URL, and the Express API listens on port 4000.
+
+To build the frontend:
+
+```bash
+npm run build
+```
+
+## Current preview status
+
+The customer-facing React experience includes the homepage, route search preview, sample journey cards, transport agency listings, account UI and booking summary preview. Sample routes and account actions are demonstration-only. Live operator schedules, seat inventory, secure server-side registration, payments and ticket issuance are not connected yet.
+
+Never commit real credentials, API keys, OTP secrets, database passwords, or personal customer data. Use environment files based on the provided `.env.example` templates.
+
 ## Branch workflow
 
 - `main` — stable release branch
@@ -28,10 +47,6 @@ The repository is at the foundation stage. Development is organized into small, 
 - `testing` — integration and acceptance testing
 
 Changes should be developed in small commits, validated on `testing`, and merged into `main` only after review.
-
-## Local development
-
-See the frontend and backend READMEs for setup instructions. Never commit real credentials, API keys, OTP secrets, database passwords, or personal customer data. Use environment files based on the provided `.env.example` templates.
 
 ## Product principles
 
