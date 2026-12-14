@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 const journeys = [
   { from: 'Kigali', to: 'Huye', area: 'Southern Province', time: 'About 3 hours', tag: 'Popular route' },
@@ -16,7 +16,8 @@ export default function App() {
   const [matches, setMatches] = useState([]);
   const [showResults, setShowResults] = useState(false);
   const [tab, setTab] = useState('register');
-  const [previewAccount, setPreviewAccount] = useState(false);
+  const [currentUser, setCurrentUser] = useState(null);
+  const previewAccount = Boolean(currentUser);
   const [message, setMessage] = useState('');
   const [chosen, setChosen] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -29,15 +30,54 @@ export default function App() {
     document.getElementById('results')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
-  function accountSubmit(event) {
+  useEffect(() => {
+    fetch('/api/auth/me', { credentials: 'include' })
+      .then(async (response) => response.ok ? response.json() : null)
+      .then((data) => { if (data?.user) setCurrentUser(data.user); })
+      .catch(() => {});
+  }, []);
+
+  async function accountSubmit(event) {
     event.preventDefault();
+    setMessage('');
     const values = new FormData(event.currentTarget);
-    setPreviewAccount(true);
-    setMessage('Preview account enabled for this browser session only. No credentials have been sent to or saved on a server.');
-    event.currentTarget.reset();
-    if (tab === 'register') setTab('login');
-    const name = values.get('name');
-    if (name) setMessage('Welcome, ' + name + '. Preview account enabled for this browser session only. No credentials have been sent to or saved on a server.');
+    const payload = tab === 'register'
+      ? {
+          fullName: values.get('name'),
+          email: values.get('email'),
+          password: values.get('password'),
+          gender: values.get('gender') || null,
+          nationality: values.get('nationality')
+        }
+      : { email: values.get('email'), password: values.get('password') };
+
+    try {
+      const response = await fetch(tab === 'register' ? '/api/auth/register' : '/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(payload)
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Unable to access your account.');
+      setCurrentUser(data.user);
+      setMessage('Welcome, ' + data.user.fullName + '. Your account is connected.');
+      event.currentTarget.reset();
+      if (tab === 'register') setTab('login');
+    } catch (error) {
+      setMessage(error.message || 'Unable to connect to the account service.');
+    }
+  }
+
+  async function signOut() {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+    } finally {
+      setCurrentUser(null);
+      setChosen(null);
+      setMessage('You have signed out.');
+      setTab('login');
+    }
   }
 
   function selectJourney(item) {
@@ -59,7 +99,7 @@ export default function App() {
         <nav className={menuOpen ? 'main-nav open' : 'main-nav'} aria-label="Main navigation">
           <a href="#home" onClick={() => setMenuOpen(false)}>Home</a><a href="#journeys" onClick={() => setMenuOpen(false)}>Journeys</a><a href="#agencies" onClick={() => setMenuOpen(false)}>Agencies</a><a href="#how" onClick={() => setMenuOpen(false)}>How it works</a>
         </nav>
-        <div className="header-actions"><a className="button button-light" href="#account">{previewAccount ? 'My account' : 'Sign in'}</a><a className="button button-teal" href="#account">Create account <span>↗</span></a></div>
+        <div className="header-actions">{previewAccount ? <><a className="button button-light" href="#account">My account</a><button className="button button-teal" onClick={signOut}>Sign out</button></> : <><a className="button button-light" href="#account" onClick={() => setTab('login')}>Sign in</a><a className="button button-teal" href="#account" onClick={() => setTab('register')}>Create account <span>↗</span></a></>}</div>
       </header>
 
       <section className="hero">
@@ -100,8 +140,8 @@ export default function App() {
 
       <section className="account-section" id="account"><div className="account-copy"><p className="eyebrow">YOUR SMARTTRANSIT ACCOUNT</p><h2>{previewAccount ? 'Your preview account is ready.' : 'Your journey starts with an account.'}</h2><p>Create a passenger profile to unlock the booking preview. Secure server registration will be connected before real accounts are enabled.</p>{previewAccount && <div className="account-active"><i /> Preview session active in this browser</div>}</div>
         <div className="account-panel"><div className="account-tabs"><button className={tab === 'register' ? 'selected' : ''} onClick={() => {setTab('register');setMessage('');}}>Create account</button><button className={tab === 'login' ? 'selected' : ''} onClick={() => {setTab('login');setMessage('');}}>Sign in</button></div>
-          <form className="account-form" onSubmit={accountSubmit}>{tab === 'register' && <label>Full name<input name="name" placeholder="Your full name" required /></label>}<label>Email address<input name="email" type="email" placeholder="you@example.com" required /></label>{tab === 'register' && <div className="form-pair"><label>Gender<select name="gender" defaultValue=""><option value="" disabled>Select</option><option>Female</option><option>Male</option><option>Prefer not to say</option></select></label><label>Nationality<select name="nationality"><option>Rwanda</option><option>Other</option></select></label></div>}<label>Password<input name="password" type="password" minLength="8" placeholder="At least 8 characters" required /></label><button className="button button-teal form-submit" type="submit">{tab === 'register' ? 'Create preview account' : 'Open preview session'} →</button></form>
-          {message && <p className="account-message" role="status">{message}</p>}<p className="form-warning">Preview only. Do not enter a real password. This form does not transmit or store credentials.</p>
+          <form className="account-form" onSubmit={accountSubmit}>{tab === 'register' && <label>Full name<input name="name" placeholder="Your full name" required /></label>}<label>Email address<input name="email" type="email" placeholder="you@example.com" required /></label>{tab === 'register' && <div className="form-pair"><label>Gender<select name="gender" defaultValue=""><option value="" disabled>Select</option><option>Female</option><option>Male</option><option>Prefer not to say</option></select></label><label>Nationality<select name="nationality"><option>Rwanda</option><option>Other</option></select></label></div>}<label>Password<input name="password" type="password" minLength="10" placeholder="At least 10 characters" required /></label><button className="button button-teal form-submit" type="submit">{tab === 'register' ? 'Create preview account' : 'Open preview session'} →</button></form>
+          {message && <p className="account-message" role="status">{message}</p>}<p className="form-warning">Your password is sent securely to the account API and stored as a one-way hash. Use a unique password.</p>
         </div>
       </section>
 
