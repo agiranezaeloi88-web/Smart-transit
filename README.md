@@ -12,33 +12,38 @@ SmartTransit Rwanda is a transport discovery and booking platform project focuse
 ## Repository layout
 
 - `frontend/` — customer-facing React application
-- `backend/` — Node.js API
-- `database/` — database migrations and seed data
+- `backend/` — Node.js API and authentication
+- `database/` — PostgreSQL schema and migrations
 - `tests/` — automated tests
 - `docs/` — product and technical documentation
 
-## Run the project
+## Run the full development project
 
-Use Node.js 20.19 or newer. From the repository root, run:
+Use Node.js 20.19 or newer. From the repository root:
 
 ```bash
 npm install
 npm run dev
 ```
 
-The root development command starts the frontend and backend together. The Vite frontend runs on its normal development URL, and the Express API listens on port 4000.
+This starts the React/Vite frontend on port 5173 and the Express API on port 4000. Open the forwarded **5173** port for the website; port 4000 is the API.
 
-To build the frontend:
+## Configure passenger accounts
 
-```bash
-npm run build
-```
+Account registration and login now use backend endpoints. To enable persistent accounts:
+
+1. Create a PostgreSQL database.
+2. Copy `backend/.env.example` to `backend/.env`.
+3. Set `DATABASE_URL` to your PostgreSQL connection string.
+4. Set `JWT_SECRET` to a long, random secret. Never commit this file or share its values.
+5. Apply the schema with `npm run db:migrate --workspace backend`.
+6. Restart the development servers.
+
+See [database setup](database/README.md) for details. Passwords are stored as bcrypt hashes. Login sessions use an HTTP-only cookie.
 
 ## Current preview status
 
-The customer-facing React experience includes the homepage, route search preview, sample journey cards, transport agency listings, account UI and booking summary preview. Sample routes and account actions are demonstration-only. Live operator schedules, seat inventory, secure server-side registration, payments and ticket issuance are not connected yet.
-
-Never commit real credentials, API keys, OTP secrets, database passwords, or personal customer data. Use environment files based on the provided `.env.example` templates.
+The homepage and journey search still use clearly labelled sample routes. Live operator schedules, verified fares, seat inventory, real booking confirmation, payments and ticket issuance are not connected yet. Do not treat demonstration data as real travel availability.
 
 ## Branch workflow
 
