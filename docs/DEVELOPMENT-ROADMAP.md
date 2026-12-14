@@ -1,16 +1,20 @@
 # Development roadmap
 
-## Chunk 1 — Project foundation
-- [x] Inspect the GitHub repository
-- [x] Create development and testing branches
-- [x] Establish frontend and backend workspace structure
-- [ ] Install dependencies and run frontend/backend checks locally
-- [ ] Review and merge the foundation into the testing branch
+## Foundation and customer experience
+- [x] Establish React, Vite, Node.js and Express workspaces
+- [x] Build the responsive customer homepage and journey search preview
+- [x] Add account screens and connect them to backend authentication endpoints
+- [x] Add PostgreSQL passenger schema and migration runner
+- [ ] Install dependencies and run frontend/backend checks in Codespaces
+- [ ] Configure PostgreSQL and apply the first migration
 
-## Upcoming chunks
-- Chunk 2: Homepage design
-- Chunk 3: Multi-page navigation and routing
-- Chunk 4: Responsive layout and shared visual system
-- Later chunks: customer registration, verification, login, dashboard, transport search, bookings, tickets, agency tools, security, and deployment
+## Next development chunks
+- [ ] Load verified agencies and route data from the database
+- [ ] Build passenger profile and account settings
+- [ ] Add verified trip schedules and seat inventory
+- [ ] Build protected booking creation and cancellation
+- [ ] Generate verifiable digital tickets after confirmed bookings
+- [ ] Add operator/admin tools and audit history
+- [ ] Add automated tests, deployment configuration and security review
 
-Update this document as each chunk is completed and verified.
+Sample routes on the homepage are demonstrations, not confirmed operator schedules or live availability. Do not enable payments or real bookings until operator data and booking rules have been verified.

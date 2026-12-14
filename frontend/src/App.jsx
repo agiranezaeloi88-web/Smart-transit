@@ -40,7 +40,8 @@ export default function App() {
   async function accountSubmit(event) {
     event.preventDefault();
     setMessage('');
-    const values = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const values = new FormData(form);
     const payload = tab === 'register'
       ? {
           fullName: values.get('name'),
@@ -62,7 +63,7 @@ export default function App() {
       if (!response.ok) throw new Error(data.error || 'Unable to access your account.');
       setCurrentUser(data.user);
       setMessage('Welcome, ' + data.user.fullName + '. Your account is connected.');
-      event.currentTarget.reset();
+      form.reset();
       if (tab === 'register') setTab('login');
     } catch (error) {
       setMessage(error.message || 'Unable to connect to the account service.');
