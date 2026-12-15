@@ -2,7 +2,7 @@ name: SmartTransit checks
 
 on:
   push:
-    branches: [develop, testing, main]
+    branches: [develop, testing, main, 'feature/**']
   pull_request:
     branches: [develop, testing, main]
 
