@@ -1,10 +1,6 @@
 # SmartTransit Rwanda
 
-SmartTransit Rwanda is a multi-page transport discovery and booking platform project focused initially on Rwanda.
-
-## Project status
-
-The repository is at the foundation stage. Development is organized into small, reviewable chunks. Features are not considered complete until they have been tested.
+SmartTransit Rwanda is a transport discovery and booking platform project focused initially on Rwanda.
 
 ## Technology
 
@@ -16,10 +12,38 @@ The repository is at the foundation stage. Development is organized into small, 
 ## Repository layout
 
 - `frontend/` — customer-facing React application
-- `backend/` — Node.js API
-- `database/` — database migrations and seed data
+- `backend/` — Node.js API and authentication
+- `database/` — PostgreSQL schema and migrations
 - `tests/` — automated tests
 - `docs/` — product and technical documentation
+
+## Run the full development project
+
+Use Node.js 20.19 or newer. From the repository root:
+
+```bash
+npm install
+npm run dev
+```
+
+This starts the React/Vite frontend on port 5173 and the Express API on port 4000. Open the forwarded **5173** port for the website; port 4000 is the API.
+
+## Configure passenger accounts
+
+Account registration and login now use backend endpoints. To enable persistent accounts:
+
+1. Create a PostgreSQL database.
+2. Copy `backend/.env.example` to `backend/.env`.
+3. Set `DATABASE_URL` to your PostgreSQL connection string.
+4. Set `JWT_SECRET` to a long, random secret. Never commit this file or share its values.
+5. Apply the schema with `npm run db:migrate --workspace backend`.
+6. Restart the development servers.
+
+See [database setup](database/README.md) for details. Passwords are stored as bcrypt hashes. Login sessions use an HTTP-only cookie.
+
+## Current preview status
+
+The homepage and journey search still use clearly labelled sample routes. Live operator schedules, verified fares, seat inventory, real booking confirmation, payments and ticket issuance are not connected yet. Do not treat demonstration data as real travel availability.
 
 ## Branch workflow
 
@@ -28,10 +52,6 @@ The repository is at the foundation stage. Development is organized into small, 
 - `testing` — integration and acceptance testing
 
 Changes should be developed in small commits, validated on `testing`, and merged into `main` only after review.
-
-## Local development
-
-See the frontend and backend READMEs for setup instructions. Never commit real credentials, API keys, OTP secrets, database passwords, or personal customer data. Use environment files based on the provided `.env.example` templates.
 
 ## Product principles
 
