@@ -28,7 +28,7 @@ The migration runner applies numbered SQL files in order. Migration `001_create_
 - `POST /api/account/bootstrap` — verifies a Neon Auth JWT, creates a passenger profile if needed, and returns the user's application roles.
 - `GET /api/account/me` — verifies the current Neon Auth JWT and returns the profile.
 
-The API verifies tokens against the branch's JWKS endpoint. It never accepts a role from the browser. New self-registered accounts receive only the `passenger` role; agency and platform-admin permissions must be assigned through trusted administrative workflows.
+The API verifies tokens against the branch's JWKS endpoint and validates the JWT issuer against the Auth URL's origin (the scheme and host). It never accepts a role from the browser. New self-registered accounts receive only the `passenger` role; agency and platform-admin permissions must be assigned through trusted administrative workflows.
 
 ## Important
 
