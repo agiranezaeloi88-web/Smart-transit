@@ -18,7 +18,7 @@ export async function requireNeonAuth(req, res, next) {
 
   try {
     const { payload } = await jwtVerify(token, jwks, {
-      issuer: process.env.NEON_AUTH_BASE_URL
+      issuer: new URL(process.env.NEON_AUTH_BASE_URL).origin
     });
 
     if (typeof payload.sub !== 'string' || typeof payload.email !== 'string') {
