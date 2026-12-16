@@ -27,6 +27,11 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [chosen, setChosen] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [sandboxAmount, setSandboxAmount] = useState('1000');
+  const [sandboxMethod, setSandboxMethod] = useState('mtn_momo');
+  const [sandboxReceipt, setSandboxReceipt] = useState(null);
+  const [paymentMessage, setPaymentMessage] = useState('');
+  const [paymentBusy, setPaymentBusy] = useState(false);
 
   async function connectPassengerProfile(user) {
     const tokenResult = await authClient.token();
@@ -147,8 +152,57 @@ export default function App() {
     }
   }
 
+  async function handleSandboxPayment(event) {
+    event.preventDefault();
+    if (!chosen) {
+      setPaymentMessage('Choose a sample route before testing checkout.');
+      return;
+    }
+
+    const amountRwf = Number(sandboxAmount);
+    if (!Number.isSafeInteger(amountRwf) || amountRwf < 1) {
+      setPaymentMessage('Enter a valid whole-number test amount.');
+      return;
+    }
+
+    setPaymentBusy(true);
+    setPaymentMessage('');
+    setSandboxReceipt(null);
+
+    try {
+      const tokenResult = await authClient.token();
+      const token = tokenResult?.data?.token;
+      if (!token) throw new Error('Your sign-in session could not be verified. Please sign in again.');
+
+      const response = await fetch('/api/payments/sandbox', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          origin: chosen.from,
+          destination: chosen.to,
+          amountRwf,
+          method: sandboxMethod
+        })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'The sandbox payment could not be completed.');
+
+      setSandboxReceipt(data);
+      setPaymentMessage(data.notice || 'Sandbox simulation completed.');
+    } catch (error) {
+      setPaymentMessage(error.message || 'The sandbox payment could not be completed.');
+    } finally {
+      setPaymentBusy(false);
+    }
+  }
+
   function selectJourney(item) {
     setChosen(item);
+    setSandboxReceipt(null);
+    setPaymentMessage('');
     if (!currentUser) {
       setTab('register');
       setMessage('Create a passenger account to continue to the booking preview.');
@@ -238,7 +292,31 @@ export default function App() {
         </div>
       </section>
 
-      {currentUser ? <section className="booking-section" id="booking"><div><p className="eyebrow">BOOKING PREVIEW</p><h2>Your journey details, in one place.</h2><p>Choose a route above to see its summary here. Real bookings will be enabled after operator schedules, fares and payment services are integrated.</p></div><article className="booking-summary"><small>SMARTTRANSIT · JOURNEY SUMMARY</small>{chosen ? <><h3>{chosen.from} <em>→</em> {chosen.to}</h3><p>{chosen.area} · {chosen.time}</p></> : <><h3>Select a journey to begin.</h3><p>Your selected route will appear here.</p></>}<hr /><p className="booking-status"><i /> This is a preview; no seats or tickets are reserved.</p><a href="#journeys" className="inline-link">Explore routes →</a></article></section> : <section className="booking-locked"><div><p className="eyebrow">PASSENGER ACCESS</p><h2>Booking preview is locked.</h2><p>Create and verify a passenger account first. Real booking access will be enabled after operator schedules and booking services are connected.</p></div><a className="button button-teal" href="#account">Create account →</a></section>}
+      {currentUser ? <section className="booking-section" id="booking">
+        <div><p className="eyebrow">BOOKING & PAYMENT TEST</p><h2>Test the checkout experience.</h2><p>Choose a sample route above, enter a sample fare and simulate a payment. This development test does not contact a payment provider, move money or create a valid travel ticket.</p></div>
+        <article className="booking-summary">
+          <small>SMARTTRANSIT · SANDBOX CHECKOUT</small>
+          {chosen ? <>
+            <h3>{chosen.from} <em>→</em> {chosen.to}</h3>
+            <p>{chosen.area} · {chosen.time} · Sample route only</p>
+            <form className="sandbox-payment-form" onSubmit={handleSandboxPayment}>
+              <label>Sample amount (RWF)<input type="number" min="1" max="1000000" step="1" value={sandboxAmount} onChange={(event) => setSandboxAmount(event.target.value)} required /></label>
+              <label>Test payment method<select value={sandboxMethod} onChange={(event) => setSandboxMethod(event.target.value)}><option value="mtn_momo">MTN Mobile Money · test</option><option value="airtel_money">Airtel Money · test</option><option value="card">Bank card · test</option></select></label>
+              <button className="button button-teal form-submit" type="submit" disabled={paymentBusy}>{paymentBusy ? 'Running test…' : 'Simulate sandbox payment →'}</button>
+            </form>
+          </> : <><h3>Select a sample journey.</h3><p>Choose a route above to open the sandbox checkout.</p></>}
+          {paymentMessage && <p className="account-message" role="status">{paymentMessage}</p>}
+          {sandboxReceipt && <div className="payment-receipt">
+            <small>TEST RECEIPT · NOT A REAL TICKET</small>
+            <strong>Sandbox simulation completed</strong>
+            <span>Amount: RWF {Number(sandboxReceipt.payment?.amount_rwf || 0).toLocaleString()}</span>
+            <span>Payment reference: {sandboxReceipt.payment?.provider_reference}</span>
+            <span>Demo ticket code: {sandboxReceipt.booking?.ticket_code}</span>
+          </div>}
+          <p className="disclaimer">TEST MODE ONLY. No real money was moved. This receipt cannot be used for travel.</p>
+          <a href="#journeys" className="inline-link">Choose another sample route →</a>
+        </article>
+      </section> : <section className="booking-locked"><div><p className="eyebrow">PASSENGER ACCESS</p><h2>Booking preview is locked.</h2><p>Create and verify a passenger account first. The payment sandbox is available only to signed-in users.</p></div><a className="button button-teal" href="#account">Create account →</a></section>}
 
       <section className="about-strip"><div className="about-logo">ST<span>.</span></div><div><p className="eyebrow">ABOUT SMARTTRANSIT RWANDA</p><p>Our goal is to make public transport journeys easier to understand and plan, with clearer information and a more convenient digital experience for passengers.</p></div></section>
       <footer className="site-footer"><a className="brand" href="#home"><span className="brand-mark">ST</span><span>SmartTransit <b>Rwanda</b></span></a><span>Designed for journeys across Rwanda.</span><a href="#home">Back to top ↑</a></footer>
