@@ -20,3 +20,13 @@
 .payment-receipt{display:grid;gap:7px;margin:15px 0;padding:15px;border:1px dashed #c8d9d0;border-radius:7px;background:#f2f8f4;color:#365d50;font-size:10px;overflow-wrap:anywhere}
 .payment-receipt small{color:#728b7f;font-size:8px;font-weight:800;letter-spacing:1.2px}
 .payment-receipt strong{color:#176b4d;font:800 14px Manrope}
+
+
+/* SmartTransit circular brand identity */
+.smarttransit-logo{display:block;object-fit:contain;aspect-ratio:1;border-radius:50%;flex-shrink:0;height:auto}
+.brand .brand-mark{width:54px;height:54px;background:transparent;border-radius:50%;display:block}
+.site-footer .brand-mark{width:42px;height:42px}
+.about-strip .about-logo{width:82px;height:82px}
+.account-logo{width:88px;height:88px;margin:0 auto 18px}
+.receipt-logo{width:54px;height:54px;margin:0 0 3px}
+@media(max-width:680px){.brand .brand-mark{width:48px;height:48px}.site-footer .brand-mark{width:40px;height:40px}.about-strip .about-logo{width:68px;height:68px}}

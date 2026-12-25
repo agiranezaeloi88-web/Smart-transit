@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { authClient } from './authClient.js';
 
+const logoUrl = `${import.meta.env.BASE_URL}smarttransit-logo.webp`;
+
+function BrandLogo({ className = '', decorative = true }) {
+  return <img className={`smarttransit-logo ${className}`.trim()} src={logoUrl} alt={decorative ? '' : 'SmartTransit Rwanda'} width="512" height="512" />;
+}
+
 const journeys = [
   { from: 'Kigali', to: 'Huye', area: 'Southern Province', time: 'About 3 hours', tag: 'Popular route' },
   { from: 'Kigali', to: 'Musanze', area: 'Northern Province', time: 'About 2.5 hours', tag: 'Explore Rwanda' },
@@ -276,7 +282,7 @@ export default function App() {
   return (
     <main className="app-shell" id="home">
       <header className="site-header">
-        <a className="brand" href="#home"><span className="brand-mark">ST</span><span>SmartTransit <b>Rwanda</b></span></a>
+        <a className="brand" href="#home"><BrandLogo className="brand-mark" /><span>SmartTransit <b>Rwanda</b></span></a>
         <button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle menu" aria-expanded={menuOpen}>☰</button>
         <nav className={menuOpen ? 'main-nav open' : 'main-nav'} aria-label="Main navigation">
           <a href="#home" onClick={() => setMenuOpen(false)}>Home</a><a href="#journeys" onClick={() => setMenuOpen(false)}>Journeys</a><a href="#agencies" onClick={() => setMenuOpen(false)}>Agencies</a><a href="#how" onClick={() => setMenuOpen(false)}>How it works</a>
@@ -327,6 +333,7 @@ export default function App() {
         <div className="account-copy"><p className="eyebrow">YOUR SMARTTRANSIT ACCOUNT</p><h2>{currentUser ? 'Your passenger account is active.' : 'Your journey starts with an account.'}</h2><p>{currentUser ? 'Your identity is managed securely by Neon Auth. Your SmartTransit profile and permissions are stored separately in the application database.' : 'Create a verified passenger account using your email address. Agency and administrator permissions are assigned separately and cannot be selected during registration.'}
         </p>{currentUser && <div className="account-active"><i /> {isPassenger ? 'Passenger access active' : 'Signed in · role permissions loading'}</div>}</div>
         <div className="account-panel">
+          <BrandLogo className="account-logo" decorative={false} />
           {currentUser ? <div className="signed-in-panel">
             <div className="account-tabs"><button className="selected" type="button">Account details</button></div>
             <div className="account-details"><small>SIGNED IN AS</small><strong>{currentUser.name || currentUser.email}</strong><span>{currentUser.email}</span><small>ACCOUNT ROLE</small><strong>{currentUser.roles?.length ? currentUser.roles.join(', ').replaceAll('_', ' ') : 'Passenger role pending'}</strong></div>
@@ -366,6 +373,7 @@ export default function App() {
           </> : <><h3>Select a sample journey.</h3><p>Choose a route above to open the sandbox checkout.</p></>}
           {paymentMessage && <p className="account-message" role="status">{paymentMessage}</p>}
           {sandboxReceipt && <div className="payment-receipt">
+            <BrandLogo className="receipt-logo" decorative={false} />
             <small>TEST RECEIPT · NOT A REAL TICKET</small>
             <strong>Sandbox simulation completed</strong>
             <span>Amount: RWF {Number(sandboxReceipt.payment?.amount_rwf || 0).toLocaleString()}</span>
@@ -377,8 +385,8 @@ export default function App() {
         </article>
       </section> : <section className="booking-locked"><div><p className="eyebrow">PASSENGER ACCESS</p><h2>Booking preview is locked.</h2><p>Create and verify a passenger account first. The payment sandbox is available only to signed-in users.</p></div><a className="button button-teal" href="#account">Create account →</a></section>}
 
-      <section className="about-strip"><div className="about-logo">ST<span>.</span></div><div><p className="eyebrow">ABOUT SMARTTRANSIT RWANDA</p><p>Our goal is to make public transport journeys easier to understand and plan, with clearer information and a more convenient digital experience for passengers.</p></div></section>
-      <footer className="site-footer"><a className="brand" href="#home"><span className="brand-mark">ST</span><span>SmartTransit <b>Rwanda</b></span></a><span>Designed for journeys across Rwanda.</span><a href="#home">Back to top ↑</a></footer>
+      <section className="about-strip"><BrandLogo className="about-logo" decorative={false} /><div><p className="eyebrow">ABOUT SMARTTRANSIT RWANDA</p><p>Our goal is to make public transport journeys easier to understand and plan, with clearer information and a more convenient digital experience for passengers.</p></div></section>
+      <footer className="site-footer"><a className="brand" href="#home"><BrandLogo className="brand-mark" /><span>SmartTransit <b>Rwanda</b></span></a><span>Designed for journeys across Rwanda.</span><a href="#home">Back to top ↑</a></footer>
     </main>
   );
 }
