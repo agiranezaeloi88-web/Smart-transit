@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { authClient } from './authClient.js';
 
 const journeys = [
@@ -23,6 +23,9 @@ export default function App() {
   const [tab, setTab] = useState('register');
   const [currentUser, setCurrentUser] = useState(null);
   const [pendingEmail, setPendingEmail] = useState('');
+  const [otp, setOtp] = useState('');
+  const [accountEmail, setAccountEmail] = useState('');
+  const accountRequest = useRef(false);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [chosen, setChosen] = useState(null);
@@ -75,6 +78,8 @@ export default function App() {
 
   async function accountSubmit(event) {
     event.preventDefault();
+    if (accountRequest.current) return;
+    accountRequest.current = true;
     setMessage('');
     setBusy(true);
     const values = new FormData(event.currentTarget);
@@ -85,14 +90,45 @@ export default function App() {
       if (tab === 'register') {
         const name = String(values.get('name') || '').trim();
         const result = await authClient.signUp.email({ name, email, password });
-        if (result?.error) throw new Error(result.error.message || 'Registration could not be completed.');
-        setPendingEmail(email);
-        setTab('verify');
-        setMessage('A verification code has been sent to your email. Enter it below to activate your account.');
+        if (result?.error) {
+          const reason = `${result.error.code || ''} ${result.error.message || ''}`;
+          if (/user.already.exists|email.already.exists|already.registered/i.test(reason)) {
+            setAccountEmail(email);
+            setTab('login');
+            setMessage('Try signing in with your existing account. If verification is still required, you can request a new code.');
+            return;
+          }
+          throw new Error(result.error.message || 'Registration could not be completed.');
+        }
+        setAccountEmail(email);
+        setOtp('');
+        if (result?.data?.user?.emailVerified === true) {
+          setPendingEmail('');
+          setTab('login');
+          setMessage('This email is already verified. Sign in with your password.');
+        } else {
+          setPendingEmail(email);
+          setTab('verify');
+          setMessage('Check your email for the verification code. If you already verified this account, sign in instead.');
+        }
       } else if (tab === 'verify') {
-        const otp = String(values.get('otp') || '').trim();
+        if (!pendingEmail || !/^\d{6}$/.test(otp)) {
+          throw new Error('Enter the six-digit code sent to your email.');
+        }
         const result = await authClient.emailOtp.verifyEmail({ email: pendingEmail, otp });
-        if (result?.error) throw new Error(result.error.message || 'That verification code could not be accepted.');
+        if (result?.error) {
+          const reason = `${result.error.code || ''} ${result.error.message || ''}`;
+          if (/invalid.?otp|otp.?expired|expired|too.many.attempts/i.test(reason)) {
+            setOtp('');
+            throw new Error('This code is invalid, expired or already used. Request a new code and use the newest email. If you already verified your email, sign in instead.');
+          }
+          throw new Error(result.error.message || 'That verification code could not be accepted.');
+        }
+        // A successful OTP is single-use. Leave verification even if session/bootstrap fails.
+        setOtp('');
+        setAccountEmail(pendingEmail);
+        setPendingEmail('');
+        setTab('login');
         const sessionResult = await authClient.getSession();
         const user = getSessionUser(sessionResult);
         if (user) {
@@ -104,7 +140,18 @@ export default function App() {
         }
       } else {
         const result = await authClient.signIn.email({ email, password });
-        if (result?.error) throw new Error(result.error.message || 'Email or password is incorrect.');
+        if (result?.error) {
+          const reason = `${result.error.code || ''} ${result.error.message || ''}`;
+          if (/email.not.verified|email.*not.*verified/i.test(reason)) {
+            setPendingEmail(email);
+            setAccountEmail(email);
+            setOtp('');
+            setTab('verify');
+            setMessage('Your email still needs verification. Request a new code below.');
+            return;
+          }
+          throw new Error(result.error.message || 'Email or password is incorrect.');
+        }
         const sessionResult = await authClient.getSession();
         const user = getSessionUser(sessionResult) || result?.data?.user;
         if (!user) throw new Error('Sign-in succeeded, but the account session could not be loaded.');
@@ -114,12 +161,14 @@ export default function App() {
     } catch (error) {
       setMessage(error.message || 'The account service could not complete that request.');
     } finally {
+      accountRequest.current = false;
       setBusy(false);
     }
   }
 
   async function resendVerification() {
-    if (!pendingEmail) return;
+    if (!pendingEmail || accountRequest.current) return;
+    accountRequest.current = true;
     setBusy(true);
     setMessage('');
     try {
@@ -128,12 +177,22 @@ export default function App() {
         type: 'email-verification'
       });
       if (result?.error) throw new Error(result.error.message || 'A new code could not be sent.');
-      setMessage('A new verification code has been sent.');
+      setOtp('');
+      setMessage('If your account still needs verification, a new code has been requested. Use the newest email only. If already verified, sign in instead.');
     } catch (error) {
       setMessage(error.message || 'Could not resend the verification code.');
     } finally {
+      accountRequest.current = false;
       setBusy(false);
     }
+  }
+
+  function selectAccountTab(nextTab) {
+    if (accountRequest.current) return;
+    setTab(nextTab);
+    setMessage('');
+    setOtp('');
+    setPendingEmail('');
   }
 
   async function signOut() {
@@ -224,7 +283,7 @@ export default function App() {
         </nav>
         <div className="header-actions">{currentUser
           ? <><a className="button button-light" href="#account">My account</a><button className="button button-teal" onClick={signOut} disabled={busy}>Sign out</button></>
-          : <><a className="button button-light" href="#account" onClick={() => {setTab('login');setMessage('');}}>Sign in</a><a className="button button-teal" href="#account" onClick={() => {setTab('register');setMessage('');}}>Create account <span>↗</span></a></>}
+          : <><a className="button button-light" href="#account" onClick={() => selectAccountTab('login')}>Sign in</a><a className="button button-teal" href="#account" onClick={() => selectAccountTab('register')}>Create account <span>↗</span></a></>}
         </div>
       </header>
 
@@ -274,17 +333,17 @@ export default function App() {
             <button className="button button-teal form-submit" onClick={signOut} disabled={busy}>Sign out securely →</button>
           </div> : <>
             <div className="account-tabs">
-              <button type="button" className={tab === 'register' ? 'selected' : ''} onClick={() => {setTab('register');setMessage('');}}>Create account</button>
-              <button type="button" className={tab === 'login' ? 'selected' : ''} onClick={() => {setTab('login');setMessage('');}}>Sign in</button>
+              <button type="button" className={tab === 'register' ? 'selected' : ''} disabled={busy} onClick={() => selectAccountTab('register')}>Create account</button>
+              <button type="button" className={tab === 'login' ? 'selected' : ''} disabled={busy} onClick={() => selectAccountTab('login')}>Sign in</button>
             </div>
-            <form className="account-form" onSubmit={accountSubmit}>
+            <form className="account-form" key={tab} onSubmit={accountSubmit}>
               {tab === 'register' && <label>Full name<input name="name" autoComplete="name" placeholder="Your full name" minLength="2" maxLength="100" required /></label>}
-              {tab === 'verify' && <label>Verification code<input name="otp" inputMode="numeric" autoComplete="one-time-code" placeholder="Enter the code from your email" minLength="6" required /></label>}
-              {tab !== 'verify' && <label>Email address<input name="email" type="email" autoComplete="email" placeholder="you@example.com" required /></label>}
+              {tab === 'verify' && <><p>Verifying <strong>{pendingEmail}</strong></p><label>Verification code<input name="otp" type="text" inputMode="numeric" autoComplete="one-time-code" placeholder="Enter six digits" value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))} pattern="[0-9]{6}" required disabled={busy} /></label></>}
+              {tab !== 'verify' && <label>Email address<input name="email" type="email" autoComplete="email" placeholder="you@example.com" value={accountEmail} onChange={(event) => setAccountEmail(event.target.value)} required disabled={busy} /></label>}
               {tab === 'login' || tab === 'register' ? <label>Password<input name="password" type="password" autoComplete={tab === 'register' ? 'new-password' : 'current-password'} minLength="10" placeholder="At least 10 characters" required /></label> : null}
               <button className="button button-teal form-submit" type="submit" disabled={busy}>{busy ? 'Please wait…' : tab === 'register' ? 'Create passenger account →' : tab === 'verify' ? 'Verify email →' : 'Sign in →'}</button>
             </form>
-            {tab === 'verify' && <button className="inline-link resend-button" type="button" onClick={resendVerification} disabled={busy}>Resend verification code</button>}
+            {tab === 'verify' && <><button className="inline-link resend-button" type="button" onClick={resendVerification} disabled={busy}>Resend verification code</button><button className="inline-link resend-button" type="button" onClick={() => selectAccountTab('login')} disabled={busy}>Already verified? Sign in</button></>}
             {message && <p className="account-message" role="status">{message}</p>}
             {tab !== 'verify' && <p className="form-warning">Passwords are handled by Neon Auth. SmartTransit never stores or receives your password.</p>}
           </>}
