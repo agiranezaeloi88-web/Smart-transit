@@ -30,6 +30,7 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState(null);
   const [pendingEmail, setPendingEmail] = useState('');
   const [otp, setOtp] = useState('');
+  const [otpSentAt, setOtpSentAt] = useState(null);
   const [accountEmail, setAccountEmail] = useState('');
   const accountRequest = useRef(false);
   const [message, setMessage] = useState('');
@@ -82,6 +83,19 @@ export default function App() {
     document.getElementById('results')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
+  // Neon is the only source of codes; requests and verification use the same client/email.
+  async function requestVerificationCode(email) {
+    setOtp('');
+    setOtpSentAt(null);
+    const result = await authClient.emailOtp.sendVerificationOtp({
+      email,
+      type: 'email-verification'
+    });
+    if (result?.error) throw new Error(result.error.message || 'The verification email could not be sent.');
+    setOtpSentAt(Date.now());
+    setMessage('Verification code requested. Open your newest verification email from Neon Auth and enter its six-digit code. If your email is already verified, sign in instead.');
+  }
+
   async function accountSubmit(event) {
     event.preventDefault();
     if (accountRequest.current) return;
@@ -108,6 +122,7 @@ export default function App() {
         }
         setAccountEmail(email);
         setOtp('');
+        setOtpSentAt(null);
         if (result?.data?.user?.emailVerified === true) {
           setPendingEmail('');
           setTab('login');
@@ -115,9 +130,12 @@ export default function App() {
         } else {
           setPendingEmail(email);
           setTab('verify');
-          setMessage('Check your email for the verification code. If you already verified this account, sign in instead.');
+          // Automatic sign-up email is disabled on the development Auth branch.
+          // Request one fresh email explicitly; a failed request can be retried here.
+          await requestVerificationCode(email);
         }
       } else if (tab === 'verify') {
+        if (!otpSentAt) throw new Error('Request a verification code first.');
         if (!pendingEmail || !/^\d{6}$/.test(otp)) {
           throw new Error('Enter the six-digit code sent to your email.');
         }
@@ -126,12 +144,14 @@ export default function App() {
           const reason = `${result.error.code || ''} ${result.error.message || ''}`;
           if (/invalid.?otp|otp.?expired|expired|too.many.attempts/i.test(reason)) {
             setOtp('');
+            if (/expired|too.many.attempts/i.test(reason)) setOtpSentAt(null);
             throw new Error('This code is invalid, expired or already used. Request a new code and use the newest email. If you already verified your email, sign in instead.');
           }
           throw new Error(result.error.message || 'That verification code could not be accepted.');
         }
         // A successful OTP is single-use. Leave verification even if session/bootstrap fails.
         setOtp('');
+        setOtpSentAt(null);
         setAccountEmail(pendingEmail);
         setPendingEmail('');
         setTab('login');
@@ -151,9 +171,8 @@ export default function App() {
           if (/email.not.verified|email.*not.*verified/i.test(reason)) {
             setPendingEmail(email);
             setAccountEmail(email);
-            setOtp('');
             setTab('verify');
-            setMessage('Your email still needs verification. Request a new code below.');
+            await requestVerificationCode(email);
             return;
           }
           throw new Error(result.error.message || 'Email or password is incorrect.');
@@ -178,13 +197,7 @@ export default function App() {
     setBusy(true);
     setMessage('');
     try {
-      const result = await authClient.emailOtp.sendVerificationOtp({
-        email: pendingEmail,
-        type: 'email-verification'
-      });
-      if (result?.error) throw new Error(result.error.message || 'A new code could not be sent.');
-      setOtp('');
-      setMessage('If your account still needs verification, a new code has been requested. Use the newest email only. If already verified, sign in instead.');
+      await requestVerificationCode(pendingEmail);
     } catch (error) {
       setMessage(error.message || 'Could not resend the verification code.');
     } finally {
@@ -198,6 +211,7 @@ export default function App() {
     setTab(nextTab);
     setMessage('');
     setOtp('');
+    setOtpSentAt(null);
     setPendingEmail('');
   }
 
@@ -345,12 +359,12 @@ export default function App() {
             </div>
             <form className="account-form" key={tab} onSubmit={accountSubmit}>
               {tab === 'register' && <label>Full name<input name="name" autoComplete="name" placeholder="Your full name" minLength="2" maxLength="100" required /></label>}
-              {tab === 'verify' && <><p>Verifying <strong>{pendingEmail}</strong></p><label>Verification code<input name="otp" type="text" inputMode="numeric" autoComplete="one-time-code" placeholder="Enter six digits" value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))} pattern="[0-9]{6}" required disabled={busy} /></label></>}
+              {tab === 'verify' && <><p>Verifying <strong>{pendingEmail}</strong>{otpSentAt && <><br /><small>Latest code requested at {new Date(otpSentAt).toLocaleTimeString()}</small></>}</p><label>Verification code<input name="otp" type="text" inputMode="numeric" autoComplete="one-time-code" placeholder="Enter six digits" value={otp} onChange={(event) => setOtp(event.target.value.replace(/[\s-]/g, ''))} pattern="[0-9]{6}" required disabled={busy || !otpSentAt} /></label></>}
               {tab !== 'verify' && <label>Email address<input name="email" type="email" autoComplete="email" placeholder="you@example.com" value={accountEmail} onChange={(event) => setAccountEmail(event.target.value)} required disabled={busy} /></label>}
               {tab === 'login' || tab === 'register' ? <label>Password<input name="password" type="password" autoComplete={tab === 'register' ? 'new-password' : 'current-password'} minLength="10" placeholder="At least 10 characters" required /></label> : null}
-              <button className="button button-teal form-submit" type="submit" disabled={busy}>{busy ? 'Please wait…' : tab === 'register' ? 'Create passenger account →' : tab === 'verify' ? 'Verify email →' : 'Sign in →'}</button>
+              <button className="button button-teal form-submit" type="submit" disabled={busy || (tab === 'verify' && !otpSentAt)}>{busy ? 'Please wait…' : tab === 'register' ? 'Create passenger account →' : tab === 'verify' ? 'Verify email →' : 'Sign in →'}</button>
             </form>
-            {tab === 'verify' && <><button className="inline-link resend-button" type="button" onClick={resendVerification} disabled={busy}>Resend verification code</button><button className="inline-link resend-button" type="button" onClick={() => selectAccountTab('login')} disabled={busy}>Already verified? Sign in</button></>}
+            {tab === 'verify' && <><button className="inline-link resend-button" type="button" onClick={resendVerification} disabled={busy}>{otpSentAt ? 'Resend verification code' : 'Send verification code'}</button><button className="inline-link resend-button" type="button" onClick={() => selectAccountTab('login')} disabled={busy}>Already verified? Sign in</button></>}
             {message && <p className="account-message" role="status">{message}</p>}
             {tab !== 'verify' && <p className="form-warning">Passwords are handled by Neon Auth. SmartTransit never stores or receives your password.</p>}
           </>}
