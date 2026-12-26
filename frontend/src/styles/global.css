@@ -59,3 +59,19 @@
   .booking-section:has(.demo-ticket),.booking-summary:has(.demo-ticket){display:block;width:100%;margin:0;padding:0;border:0;background:#fff}
   .demo-ticket{max-width:115mm;margin:8mm auto;padding:6mm;break-inside:avoid;page-break-inside:avoid;border:1px solid #526f67}
 }
+
+/* Database-backed demo QR and verification */
+.ticket-qr{display:grid;justify-items:center;gap:8px;text-align:center}
+.ticket-qr img{display:block;width:180px;height:180px;max-width:100%;object-fit:contain;background:#fff}
+.ticket-qr p{margin:0;font-size:12px;color:#667b75}
+.ticket-qr .demo-ticket-print:disabled{opacity:.55;cursor:not-allowed}
+.ticket-verification{display:grid;grid-template-columns:1fr minmax(280px,440px);gap:45px;align-items:start}
+.ticket-verification h2{margin:0;color:var(--ink);font:800 clamp(28px,3.5vw,40px)/1.17 Manrope;letter-spacing:-1.5px}
+.ticket-verification>div>p:not(.eyebrow){max-width:560px;color:var(--muted);font-size:13px;line-height:1.8}
+.ticket-verification .sandbox-payment-form{margin-top:0;border:0;padding-top:0}
+.ticket-check-result{display:grid;gap:8px;padding:16px;border-radius:7px;background:#eff7f3;border:1px solid #b6d7c3;font-size:12px;overflow-wrap:anywhere;color:#23483d}
+.ticket-check-result strong{font:800 16px Manrope,sans-serif}
+.ticket-check-result.already_used,.ticket-check-result.invalid{background:#fff2e8;border-color:#dcbfa6;color:#874521}
+.ticket-check-result small{font-size:10px;font-weight:800}
+@media(max-width:680px){.ticket-verification{grid-template-columns:1fr;gap:20px}}
+@media print{.demo-ticket-verify-link{display:none!important}.ticket-qr img{width:40mm;height:40mm}}
