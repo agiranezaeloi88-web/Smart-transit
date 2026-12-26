@@ -21,6 +21,34 @@ function getSessionUser(result) {
   return result?.data?.user || result?.data?.session?.user || null;
 }
 
+// Neon SDK may expose the signed JWT on the session rather than /token.
+async function getPassengerToken() {
+  let headerToken = null;
+  let sessionResult;
+  const isJwt = (value) => typeof value === 'string' && /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(value);
+
+  try {
+    sessionResult = await authClient.getSession({
+      fetchOptions: {
+        credentials: 'include',
+        onSuccess: ({ response }) => {
+          headerToken = response.headers.get('set-auth-jwt');
+        }
+      }
+    });
+    for (const candidate of [headerToken, sessionResult?.data?.session?.token]) {
+      if (isJwt(candidate)) return candidate;
+    }
+  } catch {
+    // Fall back to the JWT endpoint when session extraction is unavailable.
+  }
+
+  const result = await authClient.token({ fetchOptions: { credentials: 'include' } });
+  if (isJwt(result?.data?.token)) return result.data.token;
+  throw new Error(result?.error?.message || sessionResult?.error?.message ||
+    'Your verified session could not provide a sign-in token. Sign in again and allow cookies for this site.');
+}
+
 export default function App() {
   const [from, setFrom] = useState('Kigali');
   const [to, setTo] = useState('');
@@ -44,9 +72,7 @@ export default function App() {
   const [paymentBusy, setPaymentBusy] = useState(false);
 
   async function connectPassengerProfile(user) {
-    const tokenResult = await authClient.token();
-    const token = tokenResult?.data?.token;
-    if (!token) throw new Error(tokenResult?.error?.message || 'Your sign-in token could not be loaded.');
+    const token = await getPassengerToken();
 
     const response = await fetch('/api/account/bootstrap', {
       method: 'POST',
@@ -249,9 +275,7 @@ export default function App() {
     setSandboxReceipt(null);
 
     try {
-      const tokenResult = await authClient.token();
-      const token = tokenResult?.data?.token;
-      if (!token) throw new Error('Your sign-in session could not be verified. Please sign in again.');
+      const token = await getPassengerToken();
 
       const response = await fetch('/api/payments/sandbox', {
         method: 'POST',
