@@ -292,6 +292,9 @@ export default function App() {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'The sandbox payment could not be completed.');
+      if (!data.booking?.ticket_code || data.payment?.status !== 'succeeded') {
+        throw new Error('The sandbox was unable to return a confirmed demo ticket.');
+      }
 
       setSandboxReceipt(data);
       setPaymentMessage(data.notice || 'Sandbox simulation completed.');
@@ -410,14 +413,28 @@ export default function App() {
             </form>
           </> : <><h3>Select a sample journey.</h3><p>Choose a route above to open the sandbox checkout.</p></>}
           {paymentMessage && <p className="account-message" role="status">{paymentMessage}</p>}
-          {sandboxReceipt && <div className="payment-receipt">
-            <BrandLogo className="receipt-logo" decorative={false} />
-            <small>TEST RECEIPT · NOT A REAL TICKET</small>
-            <strong>Sandbox simulation completed</strong>
-            <span>Amount: RWF {Number(sandboxReceipt.payment?.amount_rwf || 0).toLocaleString()}</span>
-            <span>Payment reference: {sandboxReceipt.payment?.provider_reference}</span>
-            <span>Demo ticket code: {sandboxReceipt.booking?.ticket_code}</span>
-          </div>}
+          {sandboxReceipt && <article className="demo-ticket" aria-label="SmartTransit demo ticket">
+            <div className="demo-ticket-head">
+              <BrandLogo className="receipt-logo" decorative={false} />
+              <div><strong>SmartTransit Rwanda</strong><small>Digital passenger ticket</small></div>
+            </div>
+            <p className="demo-ticket-warning">DEMO TICKET · NOT VALID FOR TRAVEL</p>
+            <div className="demo-ticket-journey">
+              <div><small>DEPARTURE</small><strong>{sandboxReceipt.booking.origin}</strong></div>
+              <span aria-hidden="true">→</span>
+              <div><small>DESTINATION</small><strong>{sandboxReceipt.booking.destination}</strong></div>
+            </div>
+            <dl className="demo-ticket-details">
+              <div><dt>Passenger</dt><dd>{currentUser.profile?.display_name || currentUser.name || 'Passenger'}</dd></div>
+              <div><dt>Test fare</dt><dd>RWF {Number(sandboxReceipt.payment.amount_rwf).toLocaleString()}</dd></div>
+              <div><dt>Payment method</dt><dd>{({ mtn_momo: 'MTN Mobile Money', airtel_money: 'Airtel Money', card: 'Bank card' })[sandboxReceipt.payment.method] || 'Sandbox'}</dd></div>
+              <div><dt>Payment status</dt><dd>Simulated success</dd></div>
+              <div><dt>Issued (Rwanda time)</dt><dd>{new Date(sandboxReceipt.booking.created_at).toLocaleString('en-GB', { timeZone: 'Africa/Kigali' })}</dd></div>
+            </dl>
+            <div className="demo-ticket-code"><small>DEMO TICKET CODE</small><strong>{sandboxReceipt.booking.ticket_code}</strong><small>PAYMENT REFERENCE</small><span>{sandboxReceipt.payment.provider_reference}</span></div>
+            <p className="demo-ticket-footer"><strong>Gerayo Amahoro</strong> · No real money moved.</p>
+            <button className="button button-teal demo-ticket-print" type="button" onClick={() => window.print()}>Print / Save as PDF</button>
+          </article>}
           <p className="disclaimer">TEST MODE ONLY. No real money was moved. This receipt cannot be used for travel.</p>
           <a href="#journeys" className="inline-link">Choose another sample route →</a>
         </article>
