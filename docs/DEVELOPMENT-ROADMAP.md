@@ -9,8 +9,11 @@
 - [ ] Configure PostgreSQL and apply the first migration
 
 ## Next development chunks
-- [ ] Load verified agencies and route data from the database
-- [ ] Build passenger profile and account settings
+- [x] Add a protected passenger dashboard after login
+- [x] Load verified agencies from the database
+- [ ] Load verified route data from the database
+- [x] Display passenger profile and roles
+- [ ] Build editable account settings
 - [ ] Add verified trip schedules and seat inventory
 - [ ] Build protected booking creation and cancellation
 - [ ] Generate verifiable digital tickets after confirmed bookings

@@ -30,16 +30,25 @@ This starts the React/Vite frontend on port 5173 and the Express API on port 400
 
 ## Configure passenger accounts
 
-Account registration and login now use backend endpoints. To enable persistent accounts:
+Account registration, email OTP and login use Neon Managed Auth. The Express API verifies bearer JWTs using the configured JWKS endpoint, and PostgreSQL stores application profiles and roles separately.
 
-1. Create a PostgreSQL database.
-2. Copy `backend/.env.example` to `backend/.env`.
-3. Set `DATABASE_URL` to your PostgreSQL connection string.
-4. Set `JWT_SECRET` to a long, random secret. Never commit this file or share its values.
-5. Apply the schema with `npm run db:migrate --workspace backend`.
-6. Restart the development servers.
+1. Configure the Neon development branch as described in [database setup](database/README.md).
+2. Copy `backend/.env.example` to `backend/.env` and supply the private database connection string and matching Neon Auth/JWKS URLs.
+3. Set `VITE_NEON_AUTH_URL` in `frontend/.env.local` to the same development Auth endpoint.
+4. Apply the migrations with `npm run db:migrate --workspace backend`.
+5. Restart the development servers. Never commit real credentials.
 
-See [database setup](database/README.md) for details. Passwords are stored as bcrypt hashes. Login sessions use an HTTP-only cookie.
+## Passenger dashboard
+
+Successful sign-in (or email verification with an authenticated session) opens a separate passenger dashboard at `#/dashboard/overview`. The dashboard restores the current section on refresh and directs unsigned users to login when opening protected links, including existing `#ticket=...` QR links.
+
+- **Plan a journey:** browse the existing sample routes and run test checkout.
+- **Transport agencies:** browse verified database agency records; planned listings are explicitly marked unverified.
+- **Bookings & payments:** retrieve the signed-in passenger's latest 25 bookings and payment records and reopen demo tickets.
+- **Verify a ticket:** database-backed QR/code verification; ticket redemption stays administrator-only.
+- **My account:** view the current profile and roles, and sign out.
+
+The backend still authenticates every protected request. Sandbox checkout and demo verification remain disabled in production. See [dashboard tests](tests/README.md) for verification steps.
 
 ## Current preview status
 
