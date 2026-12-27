@@ -1,183 +1,390 @@
-const routes = [
-  { from: 'Kigali', to: 'Huye', detail: 'Southern Province', tag: 'Popular journey' },
-  { from: 'Kigali', to: 'Musanze', detail: 'Northern Province', tag: 'Explore Rwanda' },
-  { from: 'Kigali', to: 'Rubavu', detail: 'Western Province', tag: 'City connection' }
-];
+import { useEffect, useRef, useState } from 'react';
+import { authClient } from './authClient.js';
+import BrandLogo from './BrandLogo.jsx';
+import { journeys, providers } from './transportData.js';
+import { getPassengerToken } from './passengerApi.js';
+import { TicketVerification } from './TicketServices.jsx';
+import PassengerDashboard from './PassengerDashboard.jsx';
+import { dashboardHash, readDashboardRoute } from './dashboardNavigation.js';
 
-const partners = ['Stella', 'Virunga', 'RTCF', 'Horizon'];
+function getSessionUser(result) {
+  return result?.data?.user || result?.data?.session?.user || null;
+}
 
 export default function App() {
+  const [from, setFrom] = useState('Kigali');
+  const [to, setTo] = useState('');
+  const [matches, setMatches] = useState([]);
+  const [showResults, setShowResults] = useState(false);
+  const [tab, setTab] = useState('register');
+  const [currentUser, setCurrentUser] = useState(null);
+  const [restoring, setRestoring] = useState(true);
+  const [hash, setHash] = useState(window.location.hash);
+  const route = readDashboardRoute(hash);
+  const [pendingEmail, setPendingEmail] = useState('');
+  const [otp, setOtp] = useState('');
+  const [otpSentAt, setOtpSentAt] = useState(null);
+  const [accountEmail, setAccountEmail] = useState('');
+  const accountRequest = useRef(false);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [chosen, setChosen] = useState(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  async function connectPassengerProfile(user, isActive = () => true) {
+    const token = await getPassengerToken();
+
+    const response = await fetch('/api/account/bootstrap', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store'
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Your account profile could not be loaded.');
+
+    if (isActive()) {
+      if (data.profile?.user_id !== user.id) throw new Error('The account profile does not match your session. Please sign in again.');
+      setCurrentUser({ ...user, profile: data.profile, roles: data.roles || [] });
+      const requested = readDashboardRoute(window.location.hash);
+      if (requested) setHash(window.location.hash);
+      if (!requested) {
+        const destination = dashboardHash(chosen ? 'journeys' : 'overview');
+        window.history.replaceState(null, '', destination);
+        setHash(destination);
+      }
+    }
+    return data;
+  }
+
+  useEffect(() => {
+    let active = true;
+    async function restoreSession() {
+      try {
+        const result = await authClient.getSession();
+        const user = getSessionUser(result);
+        if (!active || !user) return;
+        await connectPassengerProfile(user, () => active);
+      } catch (error) {
+        if (active) setMessage(error.message || 'Could not restore your account session.');
+      } finally {
+        if (active) setRestoring(false);
+      }
+    }
+    restoreSession();
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    const update = () => setHash(window.location.hash);
+    window.addEventListener('hashchange', update);
+    return () => window.removeEventListener('hashchange', update);
+  }, []);
+
+  // Opening a dashboard link without a session must never reveal passenger data.
+  // Keep the requested section/QR in the URL so login can resume it.
+  useEffect(() => {
+    if (restoring || currentUser || !route || tab === 'verify') return;
+    setTab('login');
+    document.getElementById('account')?.scrollIntoView({ block: 'start' });
+  }, [restoring, currentUser, hash]); // tab intentionally omitted: allow the user to choose registration
+
+  // The initial loading screen does not contain homepage anchors. Restore an
+  // old or current public link once the homepage is actually mounted.
+  useEffect(() => {
+    if (restoring || currentUser || route || !hash) return;
+    const target = document.getElementById(hash.slice(1));
+    if (!target) return;
+    const frame = window.requestAnimationFrame(() => {
+      target.scrollIntoView({ block: 'start' });
+      if (hash === '#main-content') target.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [restoring, currentUser, hash]);
+
+  useEffect(() => {
+    if (currentUser) {
+      if (!route) {
+        const destination = dashboardHash('overview');
+        window.history.replaceState(null, '', destination);
+        setHash(destination);
+      }
+      window.scrollTo(0, 0);
+    }
+  }, [currentUser, hash]);
+
+  function searchJourneys(event) {
+    event.preventDefault();
+    const found = journeys.filter((item) => item.from === from && (!to || item.to === to));
+    setMatches(found);
+    setShowResults(true);
+    document.getElementById('results')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  // Neon is the only source of codes; requests and verification use the same client/email.
+  async function requestVerificationCode(email) {
+    setOtp('');
+    setOtpSentAt(null);
+    const result = await authClient.emailOtp.sendVerificationOtp({
+      email,
+      type: 'email-verification'
+    });
+    if (result?.error) throw new Error(result.error.message || 'The verification email could not be sent.');
+    setOtpSentAt(Date.now());
+    setMessage('Verification code requested. Open your newest verification email from Neon Auth and enter its six-digit code. If your email is already verified, sign in instead.');
+  }
+
+  async function accountSubmit(event) {
+    event.preventDefault();
+    if (accountRequest.current) return;
+    accountRequest.current = true;
+    setMessage('');
+    setBusy(true);
+    const values = new FormData(event.currentTarget);
+    const email = String(values.get('email') || '').trim().toLowerCase();
+    const password = String(values.get('password') || '');
+
+    try {
+      if (tab === 'register') {
+        const name = String(values.get('name') || '').trim();
+        const result = await authClient.signUp.email({ name, email, password });
+        if (result?.error) {
+          const reason = `${result.error.code || ''} ${result.error.message || ''}`;
+          if (/user.already.exists|email.already.exists|already.registered/i.test(reason)) {
+            setAccountEmail(email);
+            setTab('login');
+            setMessage('Try signing in with your existing account. If verification is still required, you can request a new code.');
+            return;
+          }
+          throw new Error(result.error.message || 'Registration could not be completed.');
+        }
+        setAccountEmail(email);
+        setOtp('');
+        setOtpSentAt(null);
+        if (result?.data?.user?.emailVerified === true) {
+          setPendingEmail('');
+          setTab('login');
+          setMessage('This email is already verified. Sign in with your password.');
+        } else {
+          setPendingEmail(email);
+          setTab('verify');
+          // Automatic sign-up email is disabled on the development Auth branch.
+          // Request one fresh email explicitly; a failed request can be retried here.
+          await requestVerificationCode(email);
+        }
+      } else if (tab === 'verify') {
+        if (!otpSentAt) throw new Error('Request a verification code first.');
+        if (!pendingEmail || !/^\d{6}$/.test(otp)) {
+          throw new Error('Enter the six-digit code sent to your email.');
+        }
+        const result = await authClient.emailOtp.verifyEmail({ email: pendingEmail, otp });
+        if (result?.error) {
+          const reason = `${result.error.code || ''} ${result.error.message || ''}`;
+          if (/invalid.?otp|otp.?expired|expired|too.many.attempts/i.test(reason)) {
+            setOtp('');
+            if (/expired|too.many.attempts/i.test(reason)) setOtpSentAt(null);
+            throw new Error('This code is invalid, expired or already used. Request a new code and use the newest email. If you already verified your email, sign in instead.');
+          }
+          throw new Error(result.error.message || 'That verification code could not be accepted.');
+        }
+        // A successful OTP is single-use. Leave verification even if session/bootstrap fails.
+        setOtp('');
+        setOtpSentAt(null);
+        setAccountEmail(pendingEmail);
+        setPendingEmail('');
+        setTab('login');
+        const sessionResult = await authClient.getSession();
+        const user = getSessionUser(sessionResult);
+        if (user) {
+          await connectPassengerProfile(user);
+          setMessage('Your email is verified and your passenger account is ready.');
+        } else {
+          setTab('login');
+          setMessage('Your email is verified. Sign in to continue.');
+        }
+      } else {
+        const result = await authClient.signIn.email({ email, password });
+        if (result?.error) {
+          const reason = `${result.error.code || ''} ${result.error.message || ''}`;
+          if (/email.not.verified|email.*not.*verified/i.test(reason)) {
+            setPendingEmail(email);
+            setAccountEmail(email);
+            setTab('verify');
+            await requestVerificationCode(email);
+            return;
+          }
+          throw new Error(result.error.message || 'Email or password is incorrect.');
+        }
+        const sessionResult = await authClient.getSession();
+        const user = getSessionUser(sessionResult) || result?.data?.user;
+        if (!user) throw new Error('Sign-in succeeded, but the account session could not be loaded.');
+        await connectPassengerProfile(user);
+        setMessage('Welcome back. Your passenger account is connected.');
+      }
+    } catch (error) {
+      setMessage(error.message || 'The account service could not complete that request.');
+    } finally {
+      accountRequest.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function resendVerification() {
+    if (!pendingEmail || accountRequest.current) return;
+    accountRequest.current = true;
+    setBusy(true);
+    setMessage('');
+    try {
+      await requestVerificationCode(pendingEmail);
+    } catch (error) {
+      setMessage(error.message || 'Could not resend the verification code.');
+    } finally {
+      accountRequest.current = false;
+      setBusy(false);
+    }
+  }
+
+  function selectAccountTab(nextTab) {
+    if (accountRequest.current) return;
+    setTab(nextTab);
+    setMessage('');
+    setOtp('');
+    setOtpSentAt(null);
+    setPendingEmail('');
+  }
+
+  function openAccount(event, nextTab) {
+    if (route) {
+      event.preventDefault();
+      document.getElementById('account')?.scrollIntoView({ block: 'start' });
+    }
+    selectAccountTab(nextTab);
+  }
+
+  async function signOut() {
+    setBusy(true);
+    try {
+      const result = await authClient.signOut();
+      if (result?.error) throw new Error(result.error.message || 'Sign-out failed.');
+      window.history.replaceState(null, '', '#account');
+      setHash('#account');
+      setCurrentUser(null);
+      setChosen(null);
+      requestAnimationFrame(() => document.getElementById('account')?.scrollIntoView({ block: 'start' }));
+      setTab('login');
+      setMessage('You have signed out safely.');
+    } catch (error) {
+      setMessage(error.message || 'Could not sign out. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function selectJourney(item) {
+    setChosen(item);
+    setTab('register');
+    setMessage('Create a passenger account to continue to the booking preview.');
+    document.getElementById('account')?.scrollIntoView({ behavior: 'smooth' });
+  }
+
+  if (restoring) return <main className="session-loading" role="status">
+    <BrandLogo decorative={false} className="account-logo" />
+    <h1>Checking your session…</h1>
+    <p>Connecting to SmartTransit Rwanda.</p>
+  </main>;
+
+  if (currentUser) return <PassengerDashboard key={currentUser.id} user={currentUser}
+    route={route || { section: 'overview' }} initialJourney={chosen}
+    onSignOut={signOut} signingOut={busy} accountMessage={message} />;
+
   return (
-    <a className="skip-link" href="#main-content">Skip to content</a>
-    <main className="site-shell" id="top">
+    <main className="app-shell" id="home">
+      <a className="skip-link" href="#main-content">Skip to content</a>
+      <span className="legacy-anchor" id="top" aria-hidden="true" />
       <header className="site-header">
-        <a className="brand" href="#top" aria-label="SmartTransit Rwanda home">
-          <span className="brand-symbol" aria-hidden="true">ST</span>
-          <span className="brand-name">SmartTransit<span>Rwanda</span></span>
-        </a>
-
-        <nav className="main-nav" aria-label="Main navigation">
-          <a className="active" href="#top">Home</a>
-          <a href="#routes">Popular routes</a>
-          <a href="#how-it-works">How it works</a>
-          <a href="#partners">Transport agencies</a>
-          <a href="#about">About us</a>
+        <a className="brand" href="#home" aria-label="SmartTransit Rwanda home"><BrandLogo className="brand-mark" /><span>SmartTransit <b>Rwanda</b></span></a>
+        <button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle menu" aria-expanded={menuOpen} aria-controls="public-navigation">☰</button>
+        <nav className={menuOpen ? 'main-nav open' : 'main-nav'} aria-label="Main navigation" id="public-navigation">
+          {[
+            ['#home', 'Home', ['', '#home', '#top']],
+            ['#journeys', 'Journeys', ['#journeys', '#routes', '#search']],
+            ['#agencies', 'Agencies', ['#agencies', '#partners']],
+            ['#how', 'How it works', ['#how', '#how-it-works']],
+            ['#ticket-check', 'Verify ticket', ['#ticket-check']],
+            ['#about', 'About us', ['#about']]
+          ].map(([href, label, aliases]) => (
+            <a key={href} href={href} aria-current={aliases.includes(hash) ? 'location' : undefined} onClick={() => setMenuOpen(false)}>{label}</a>
+          ))}
         </nav>
-
-        <a className="header-action" href="#account">Get started <span aria-hidden="true">↗</span></a>
+        <div className="header-actions"><><a className="button button-light" href="#account" onClick={event => openAccount(event, 'login')}>Sign in</a><a className="button button-teal" href="#account" onClick={event => openAccount(event, 'register')}>Create account <span>↗</span></a></>
+        </div>
       </header>
 
-      <section className="hero-section" id="main-content">
+      <section className="hero" id="main-content" tabIndex={-1}>
         <div className="hero-copy">
-          <div className="eyebrow"><span className="eyebrow-line" /> YOUR JOURNEY, MADE SIMPLER</div>
-          <h1>Move around Rwanda.<br /><span>With confidence.</span></h1>
-          <p className="hero-description">
-            Discover transport options, compare journey information and get ready
-            for a smoother trip — all in one place.
-          </p>
-          <div className="hero-actions">
-            <a className="primary-button" href="#account">Create your account <span aria-hidden="true">→</span></a>
-            <a className="text-button" href="#routes">Explore popular routes <span aria-hidden="true">↓</span></a>
-          </div>
-          <div className="hero-trust">
-            <span className="trust-icon" aria-hidden="true">✓</span>
-            <span>Built around Rwanda's public transport journeys</span>
-          </div>
+          <p className="eyebrow"><i /> A BETTER WAY TO PLAN YOUR JOURNEY</p>
+          <h1>Move around Rwanda.<br /><em>With confidence.</em></h1>
+          <p className="hero-intro">Discover transport options, compare journey information and prepare for a smoother trip — all in one place.</p>
+          <div className="hero-actions"><a className="button button-gold" href="#journeys">Explore journeys <span>→</span></a><a className="hero-link" href="#how">See how it works ↓</a></div>
+          <p className="hero-note"><span>✓</span> Designed around Rwanda's public transport journeys</p>
         </div>
-
-        <aside className="journey-card" aria-label="Journey planning preview">
-          <div className="journey-card-top">
-            <div>
-              <span className="card-kicker">SMART JOURNEY PLANNER</span>
-              <h2>Your next trip starts here.</h2>
-            </div>
-            <span className="route-icon" aria-hidden="true">↗</span>
-          </div>
-          <div className="journey-stops">
-            <div className="stop-row">
-              <span className="stop-dot origin" />
-              <div><small>STARTING FROM</small><strong>Kigali</strong></div>
-              <span className="stop-code">KGL</span>
-            </div>
-            <div className="stop-connector" />
-            <div className="stop-row">
-              <span className="stop-dot destination" />
-              <div><small>TRAVEL TO</small><strong>Choose your destination</strong></div>
-              <span className="stop-code">RW</span>
-            </div>
-          </div>
-          <div className="planner-note">
-            <span className="lock-icon" aria-hidden="true">⌑</span>
-            <p><strong>Booking access starts with an account.</strong><br />Create an account to unlock journey booking when it becomes available.</p>
-          </div>
-          <a className="card-link" href="#account">Get account access <span aria-hidden="true">→</span></a>
+        <aside className="planner">
+          <div className="planner-title"><div><small>SMART JOURNEY PLANNER</small><h2>Where are you going?</h2></div><span className="planner-symbol">↗</span></div>
+          <form onSubmit={searchJourneys} className="planner-form">
+            <label>Leaving from<select value={from} onChange={(e) => setFrom(e.target.value)}><option>Kigali</option><option>Huye</option><option>Musanze</option><option>Rubavu</option><option>Rwamagana</option><option>Muhanga</option></select></label>
+            <label>Going to<select value={to} onChange={(e) => setTo(e.target.value)}><option value="">Choose destination</option>{journeys.map((item) => <option key={item.to}>{item.to}</option>)}</select></label>
+            <button className="button button-teal search-button" type="submit">Search journeys <span>→</span></button>
+          </form>
+          <p className="planner-access-note">Sign in to access bookings and demo tickets.</p>
+          <p className="disclaimer">Development preview · Live schedules and seat availability are not connected.</p>
         </aside>
-
-        <div className="hero-bottom-label"><span /> CONNECTING RWANDA, ONE JOURNEY AT A TIME</div>
+        <span className="hero-caption">RWANDA, CONNECTED ONE JOURNEY AT A TIME</span>
       </section>
 
-      <section className="stats-strip" aria-label="Platform priorities">
-        <div><strong>01</strong><span>Clear journey information</span></div>
-        <div><strong>02</strong><span>Transport agency choices</span></div>
-        <div><strong>03</strong><span>A simpler booking experience</span></div>
+      <section className="highlights"><div><b>01</b><span>Clear journey information</span></div><div><b>02</b><span>Transport agency choices</span></div><div><b>03</b><span>A simpler booking experience</span></div></section>
+
+      <span className="legacy-anchor" id="routes" aria-hidden="true" />
+      <section className="section" id="journeys">
+        <div className="section-heading"><div><p className="eyebrow">DISCOVER RWANDA</p><h2>Find your next journey.</h2><p>Explore sample routes connecting Kigali with destinations across the country.</p></div><a className="inline-link" href="#search">Plan a journey ↗</a></div>
+        <div className="journey-grid">{journeys.slice(0, 3).map((item, index) => <article className="journey-card" key={item.to}><div className={'journey-art art-' + (index + 1)}><span>{item.tag}</span><b>0{index + 1}</b><i aria-hidden="true"><span /></i></div><div className="journey-info"><small>{item.area}</small><h3>{item.from} <em>→</em> {item.to}</h3><p>{item.time} <span>·</span> Sample route</p><button onClick={() => selectJourney(item)}>View journey <b>→</b></button></div></article>)}</div>
       </section>
 
-      <section className="content-section routes-section" id="routes">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">DISCOVER RWANDA</p>
-            <h2>Where would you like to go?</h2>
-            <p className="section-description">Start exploring some of the journeys the platform is being designed to support.</p>
-          </div>
-          <span className="section-index">01 / ROUTES</span>
-        </div>
-        <div className="route-grid">
-          {routes.map((route, index) => (
-            <article className="route-card" key={route.to}>
-              <div className={`route-art route-art-${index + 1}`}>
-                <span className="route-art-label">{route.tag}</span>
-                <span className="route-art-number">0{index + 1}</span>
-                <div className="route-art-path"><i /><i /><i /></div>
-              </div>
-              <div className="route-card-body">
-                <span className="route-region">{route.detail}</span>
-                <h3>{route.from} <span aria-hidden="true">→</span> {route.to}</h3>
-                <p>Journey information and booking options will be added as the platform develops.</p>
-              </div>
-            </article>
-          ))}
-        </div>
+      <section className="search-section" id="search"><div><p className="eyebrow">PLAN WITH CLARITY</p><h2>Search routes across Rwanda.</h2><p>Choose a departure point and destination to see matching sample journeys.</p></div>
+        <form className="route-search" onSubmit={searchJourneys}><label>From<select value={from} onChange={(e) => setFrom(e.target.value)}><option>Kigali</option><option>Huye</option><option>Musanze</option><option>Rubavu</option><option>Rwamagana</option><option>Muhanga</option></select></label><label>To<select value={to} onChange={(e) => setTo(e.target.value)}><option value="">Any destination</option>{journeys.map((item) => <option key={item.to}>{item.to}</option>)}</select></label><button className="button button-teal" type="submit">Find routes →</button></form>
+        {showResults && <div className="results" id="results"><div className="results-title"><div><small>SEARCH RESULTS</small><h3>{matches.length} sample {matches.length === 1 ? 'route' : 'routes'} found</h3></div><button onClick={() => setShowResults(false)}>Close ×</button></div>{matches.length ? matches.map((item) => <div className="result-row" key={item.to}><div><b>{item.from} <em>→</em> {item.to}</b><small>{item.area} · {item.time}</small></div><button className="button button-light" onClick={() => selectJourney(item)}>Select route</button></div>) : <p>No sample routes match. Try Kigali as your starting point.</p>}<small className="disclaimer">Demonstration routes only; these are not live departures or confirmed operator services.</small></div>}
       </section>
 
-      <section className="how-section" id="how-it-works">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">A SIMPLE JOURNEY</p>
-            <h2>How SmartTransit will work.</h2>
-            <p className="section-description">A straightforward process designed to help passengers plan with more clarity.</p>
-          </div>
-          <span className="section-index">02 / THE PROCESS</span>
-        </div>
-        <div className="steps-grid">
-          <article className="step-card">
-            <span className="step-number">01</span>
-            <div className="step-icon" aria-hidden="true">◎</div>
-            <h3>Create your account</h3>
-            <p>Register with your name and a phone number or email address. Account verification will help protect access.</p>
-          </article>
-          <article className="step-card">
-            <span className="step-number">02</span>
-            <div className="step-icon" aria-hidden="true">⌕</div>
-            <h3>Explore your journey</h3>
-            <p>Review available routes, transport agencies and journey details as verified information is added.</p>
-          </article>
-          <article className="step-card">
-            <span className="step-number">03</span>
-            <div className="step-icon" aria-hidden="true">↗</div>
-            <h3>Get ready to travel</h3>
-            <p>Booking and digital tickets will be introduced after the account and journey features are ready.</p>
-          </article>
-        </div>
-      </section>
+      <span className="legacy-anchor" id="how-it-works" aria-hidden="true" />
+      <section className="section how-section" id="how"><div className="section-heading"><div><p className="eyebrow">A SIMPLE JOURNEY</p><h2>How SmartTransit works.</h2><p>A straightforward experience designed to make planning easier.</p></div><span className="section-number">02 / THE PROCESS</span></div><div className="steps">{[['01','◎','Create your account','Set up a verified passenger profile before accessing account features.'],['02','⌕','Explore your journey','Review route information and compare transport options as verified data becomes available.'],['03','↗','Prepare to travel','Booking, passenger details and digital tickets will be connected in later development stages.']].map((step) => <article className="step" key={step[0]}><b>{step[0]}</b><span>{step[1]}</span><h3>{step[2]}</h3><p>{step[3]}</p></article>)}</div></section>
 
-      <section className="partners-section" id="partners">
-        <div className="partners-copy">
-          <p className="eyebrow">TRANSPORT CONNECTIONS</p>
-          <h2>One place to explore your options.</h2>
-          <p>We plan to bring Rwanda's road transport agencies together so passengers can find useful journey information more easily.</p>
-        </div>
-        <div className="partner-list" aria-label="Planned transport agency listings">
-          {partners.map((partner) => <span key={partner}>{partner}</span>)}
-          <small>Planned agency listings · subject to confirmation</small>
-        </div>
-      </section>
+      <span className="legacy-anchor" id="partners" aria-hidden="true" />
+      <section className="agency-section" id="agencies"><div><p className="eyebrow">TRANSPORT CONNECTIONS</p><h2>Explore transport agencies in one place.</h2><p>SmartTransit is being prepared to make it easier to find transport providers serving routes across Rwanda.</p><small>Planned listings only; agency services and routes require confirmation.</small></div><div className="agency-grid">{providers.map((name, index) => <article key={name}><small>0{index + 1}</small><b>{name}</b><span>Transport agency</span></article>)}</div></section>
 
       <section className="account-section" id="account">
-        <div>
-          <p className="eyebrow">YOUR SMARTTRANSIT ACCOUNT</p>
-          <h2>Be ready for a better way to travel.</h2>
-          <p>Account registration and secure verification will be introduced before booking is enabled.</p>
-        </div>
-        <div className="account-callout">
-          <span className="account-lock" aria-hidden="true">✦</span>
-          <strong>Booking is not open yet</strong>
-          <span>We're building the account and booking experience in stages.</span>
+        <div className="account-copy"><p className="eyebrow">YOUR SMARTTRANSIT ACCOUNT</p><h2>Your journey starts with an account.</h2><p>Create a verified passenger account using your email address. Agency and administrator permissions are assigned separately and cannot be selected during registration.</p></div>
+        <div className="account-panel">
+          <BrandLogo className="account-logo" decorative={false} />
+            <div className="account-tabs">
+              <button type="button" className={tab === 'register' ? 'selected' : ''} disabled={busy} onClick={() => selectAccountTab('register')}>Create account</button>
+              <button type="button" className={tab === 'login' ? 'selected' : ''} disabled={busy} onClick={() => selectAccountTab('login')}>Sign in</button>
+            </div>
+            <form className="account-form" key={tab} onSubmit={accountSubmit}>
+              {tab === 'register' && <label>Full name<input name="name" autoComplete="name" placeholder="Your full name" minLength="2" maxLength="100" required /></label>}
+              {tab === 'verify' && <><p>Verifying <strong>{pendingEmail}</strong>{otpSentAt && <><br /><small>Latest code requested at {new Date(otpSentAt).toLocaleTimeString()}</small></>}</p><label>Verification code<input name="otp" type="text" inputMode="numeric" autoComplete="one-time-code" placeholder="Enter six digits" value={otp} onChange={(event) => setOtp(event.target.value.replace(/[\s-]/g, ''))} pattern="[0-9]{6}" required disabled={busy || !otpSentAt} /></label></>}
+              {tab !== 'verify' && <label>Email address<input name="email" type="email" autoComplete="email" placeholder="you@example.com" value={accountEmail} onChange={(event) => setAccountEmail(event.target.value)} required disabled={busy} /></label>}
+              {tab === 'login' || tab === 'register' ? <label>Password<input name="password" type="password" autoComplete={tab === 'register' ? 'new-password' : 'current-password'} minLength="10" placeholder="At least 10 characters" required /></label> : null}
+              <button className="button button-teal form-submit" type="submit" disabled={busy || (tab === 'verify' && !otpSentAt)}>{busy ? 'Please wait…' : tab === 'register' ? 'Create passenger account →' : tab === 'verify' ? 'Verify email →' : 'Sign in →'}</button>
+            </form>
+            {tab === 'verify' && <><button className="inline-link resend-button" type="button" onClick={resendVerification} disabled={busy}>{otpSentAt ? 'Resend verification code' : 'Send verification code'}</button><button className="inline-link resend-button" type="button" onClick={() => selectAccountTab('login')} disabled={busy}>Already verified? Sign in</button></>}
+            {message && <p className="account-message" role="status">{message}</p>}
+            {tab !== 'verify' && <p className="form-warning">Passwords are handled by Neon Auth. SmartTransit never stores or receives your password.</p>}
         </div>
       </section>
 
-      <section className="about-section" id="about">
-        <div className="about-mark">ST<span>.</span></div>
-        <div>
-          <p className="eyebrow">ABOUT SMARTTRANSIT RWANDA</p>
-          <p>Our goal is to make public transport journeys easier to understand and plan, with clearer information and a more convenient digital experience.</p>
-        </div>
-      </section>
+      <section className="booking-locked"><div><p className="eyebrow">PASSENGER ACCESS</p><h2>Booking preview is locked.</h2><p>Create and verify a passenger account first. The payment sandbox is available only to signed-in users.</p></div><a className="button button-teal" href="#account">Create account →</a></section>
 
-      <footer className="site-footer">
-        <a className="footer-brand" href="#top">SmartTransit <span>Rwanda</span></a>
-        <span>Designed for journeys across Rwanda.</span>
-        <a href="#top">Back to top ↑</a>
-      </footer>
+      <TicketVerification user={null} onSignIn={() => { selectAccountTab('login'); document.getElementById('account')?.scrollIntoView({ block: 'start' }); }} />
+
+      <section className="about-strip" id="about"><BrandLogo className="about-logo" decorative={false} /><div><p className="eyebrow">ABOUT SMARTTRANSIT RWANDA</p><p>Our goal is to make public transport journeys easier to understand and plan, with clearer information and a more convenient digital experience for passengers.</p></div></section>
+      <footer className="site-footer"><a className="brand" href="#home"><BrandLogo className="brand-mark" /><span>SmartTransit <b>Rwanda</b></span></a><span>Designed for journeys across Rwanda.</span><a href="#home">Back to top ↑</a></footer>
     </main>
   );
 }

@@ -1,10 +1,6 @@
 # SmartTransit Rwanda
 
-SmartTransit Rwanda is a multi-page transport discovery and booking platform project focused initially on Rwanda.
-
-## Project status
-
-The repository is at the foundation stage. Development is organized into small, reviewable chunks. Features are not considered complete until they have been tested.
+SmartTransit Rwanda is a transport discovery and booking platform project focused initially on Rwanda.
 
 ## Technology
 
@@ -16,10 +12,47 @@ The repository is at the foundation stage. Development is organized into small, 
 ## Repository layout
 
 - `frontend/` — customer-facing React application
-- `backend/` — Node.js API
-- `database/` — database migrations and seed data
+- `backend/` — Node.js API and authentication
+- `database/` — PostgreSQL schema and migrations
 - `tests/` — automated tests
 - `docs/` — product and technical documentation
+
+## Run the full development project
+
+Use Node.js 20.19 or newer. From the repository root:
+
+```bash
+npm install
+npm run dev
+```
+
+This starts the React/Vite frontend on port 5173 and the Express API on port 4000. Open the forwarded **5173** port for the website; port 4000 is the API.
+
+## Configure passenger accounts
+
+Account registration, email OTP and login use Neon Managed Auth. The Express API verifies bearer JWTs using the configured JWKS endpoint, and PostgreSQL stores application profiles and roles separately.
+
+1. Configure the Neon development branch as described in [database setup](database/README.md).
+2. Copy `backend/.env.example` to `backend/.env` and supply the private database connection string and matching Neon Auth/JWKS URLs.
+3. Set `VITE_NEON_AUTH_URL` in `frontend/.env.local` to the same development Auth endpoint.
+4. Apply the migrations with `npm run db:migrate --workspace backend`.
+5. Restart the development servers. Never commit real credentials.
+
+## Passenger dashboard
+
+Successful sign-in (or email verification with an authenticated session) opens a separate passenger dashboard at `#/dashboard/overview`. The dashboard restores the current section on refresh and directs unsigned users to login when opening protected links, including existing `#ticket=...` QR links.
+
+- **Plan a journey:** browse the existing sample routes and run test checkout.
+- **Transport agencies:** browse verified database agency records; planned listings are explicitly marked unverified.
+- **Bookings & payments:** retrieve the signed-in passenger's latest 25 bookings and payment records and reopen demo tickets.
+- **Verify a ticket:** database-backed QR/code verification; ticket redemption stays administrator-only.
+- **My account:** view the current profile and roles, and sign out.
+
+The backend still authenticates every protected request. Sandbox checkout and demo verification remain disabled in production. See [dashboard tests](tests/README.md) for verification steps.
+
+## Current preview status
+
+The homepage and journey search still use clearly labelled sample routes. Live operator schedules, verified fares, seat inventory, real booking confirmation, payments and ticket issuance are not connected yet. Do not treat demonstration data as real travel availability.
 
 ## Branch workflow
 
@@ -28,10 +61,6 @@ The repository is at the foundation stage. Development is organized into small, 
 - `testing` — integration and acceptance testing
 
 Changes should be developed in small commits, validated on `testing`, and merged into `main` only after review.
-
-## Local development
-
-See the frontend and backend READMEs for setup instructions. Never commit real credentials, API keys, OTP secrets, database passwords, or personal customer data. Use environment files based on the provided `.env.example` templates.
 
 ## Product principles
 
