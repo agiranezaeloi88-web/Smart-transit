@@ -76,6 +76,7 @@ router.post('/sandbox', requireNeonAuth, async (req, res, next) => {
 });
 
 router.get('/mine', requireNeonAuth, async (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
   try {
     const result = await pool.query(
       `SELECT

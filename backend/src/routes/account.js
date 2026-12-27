@@ -5,6 +5,7 @@ import { requireNeonAuth } from '../middleware/requireNeonAuth.js';
 const router = Router();
 
 async function loadOrCreateAccount(req, res, next) {
+  res.set('Cache-Control', 'no-store');
   const client = await pool.connect();
 
   try {
@@ -54,5 +55,21 @@ async function loadOrCreateAccount(req, res, next) {
 
 router.post('/bootstrap', requireNeonAuth, loadOrCreateAccount);
 router.get('/me', requireNeonAuth, loadOrCreateAccount);
+
+// The passenger directory exposes only records explicitly verified by SmartTransit.
+router.get('/agencies', requireNeonAuth, async (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const { rows } = await pool.query(
+      `SELECT id, display_name, legal_name, contact_email, contact_phone
+       FROM public.transport_agencies
+       WHERE status = 'verified'
+       ORDER BY display_name, id`
+    );
+    return res.json({ agencies: rows });
+  } catch (error) {
+    return next(error);
+  }
+});
 
 export default router;
