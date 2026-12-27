@@ -87,6 +87,19 @@ export default function App() {
     document.getElementById('account')?.scrollIntoView({ block: 'start' });
   }, [restoring, currentUser, hash]); // tab intentionally omitted: allow the user to choose registration
 
+  // The initial loading screen does not contain homepage anchors. Restore an
+  // old or current public link once the homepage is actually mounted.
+  useEffect(() => {
+    if (restoring || currentUser || route || !hash) return;
+    const target = document.getElementById(hash.slice(1));
+    if (!target) return;
+    const frame = window.requestAnimationFrame(() => {
+      target.scrollIntoView({ block: 'start' });
+      if (hash === '#main-content') target.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [restoring, currentUser, hash]);
+
   useEffect(() => {
     if (currentUser) {
       if (!route) {
@@ -284,17 +297,28 @@ export default function App() {
 
   return (
     <main className="app-shell" id="home">
+      <a className="skip-link" href="#main-content">Skip to content</a>
+      <span className="legacy-anchor" id="top" aria-hidden="true" />
       <header className="site-header">
-        <a className="brand" href="#home"><BrandLogo className="brand-mark" /><span>SmartTransit <b>Rwanda</b></span></a>
-        <button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle menu" aria-expanded={menuOpen}>☰</button>
-        <nav className={menuOpen ? 'main-nav open' : 'main-nav'} aria-label="Main navigation">
-          <a href="#home" onClick={() => setMenuOpen(false)}>Home</a><a href="#journeys" onClick={() => setMenuOpen(false)}>Journeys</a><a href="#agencies" onClick={() => setMenuOpen(false)}>Agencies</a><a href="#how" onClick={() => setMenuOpen(false)}>How it works</a><a href="#ticket-check" onClick={() => setMenuOpen(false)}>Verify ticket</a>
+        <a className="brand" href="#home" aria-label="SmartTransit Rwanda home"><BrandLogo className="brand-mark" /><span>SmartTransit <b>Rwanda</b></span></a>
+        <button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle menu" aria-expanded={menuOpen} aria-controls="public-navigation">☰</button>
+        <nav className={menuOpen ? 'main-nav open' : 'main-nav'} aria-label="Main navigation" id="public-navigation">
+          {[
+            ['#home', 'Home', ['', '#home', '#top']],
+            ['#journeys', 'Journeys', ['#journeys', '#routes', '#search']],
+            ['#agencies', 'Agencies', ['#agencies', '#partners']],
+            ['#how', 'How it works', ['#how', '#how-it-works']],
+            ['#ticket-check', 'Verify ticket', ['#ticket-check']],
+            ['#about', 'About us', ['#about']]
+          ].map(([href, label, aliases]) => (
+            <a key={href} href={href} aria-current={aliases.includes(hash) ? 'location' : undefined} onClick={() => setMenuOpen(false)}>{label}</a>
+          ))}
         </nav>
         <div className="header-actions"><><a className="button button-light" href="#account" onClick={event => openAccount(event, 'login')}>Sign in</a><a className="button button-teal" href="#account" onClick={event => openAccount(event, 'register')}>Create account <span>↗</span></a></>
         </div>
       </header>
 
-      <section className="hero">
+      <section className="hero" id="main-content" tabIndex={-1}>
         <div className="hero-copy">
           <p className="eyebrow"><i /> A BETTER WAY TO PLAN YOUR JOURNEY</p>
           <h1>Move around Rwanda.<br /><em>With confidence.</em></h1>
@@ -309,6 +333,7 @@ export default function App() {
             <label>Going to<select value={to} onChange={(e) => setTo(e.target.value)}><option value="">Choose destination</option>{journeys.map((item) => <option key={item.to}>{item.to}</option>)}</select></label>
             <button className="button button-teal search-button" type="submit">Search journeys <span>→</span></button>
           </form>
+          <p className="planner-access-note">Sign in to access bookings and demo tickets.</p>
           <p className="disclaimer">Development preview · Live schedules and seat availability are not connected.</p>
         </aside>
         <span className="hero-caption">RWANDA, CONNECTED ONE JOURNEY AT A TIME</span>
@@ -316,9 +341,10 @@ export default function App() {
 
       <section className="highlights"><div><b>01</b><span>Clear journey information</span></div><div><b>02</b><span>Transport agency choices</span></div><div><b>03</b><span>A simpler booking experience</span></div></section>
 
+      <span className="legacy-anchor" id="routes" aria-hidden="true" />
       <section className="section" id="journeys">
         <div className="section-heading"><div><p className="eyebrow">DISCOVER RWANDA</p><h2>Find your next journey.</h2><p>Explore sample routes connecting Kigali with destinations across the country.</p></div><a className="inline-link" href="#search">Plan a journey ↗</a></div>
-        <div className="journey-grid">{journeys.slice(0, 3).map((item, index) => <article className="journey-card" key={item.to}><div className={'journey-art art-' + (index + 1)}><span>{item.tag}</span><b>0{index + 1}</b><i /></div><div className="journey-info"><small>{item.area}</small><h3>{item.from} <em>→</em> {item.to}</h3><p>{item.time} <span>·</span> Sample route</p><button onClick={() => selectJourney(item)}>View journey <b>→</b></button></div></article>)}</div>
+        <div className="journey-grid">{journeys.slice(0, 3).map((item, index) => <article className="journey-card" key={item.to}><div className={'journey-art art-' + (index + 1)}><span>{item.tag}</span><b>0{index + 1}</b><i aria-hidden="true"><span /></i></div><div className="journey-info"><small>{item.area}</small><h3>{item.from} <em>→</em> {item.to}</h3><p>{item.time} <span>·</span> Sample route</p><button onClick={() => selectJourney(item)}>View journey <b>→</b></button></div></article>)}</div>
       </section>
 
       <section className="search-section" id="search"><div><p className="eyebrow">PLAN WITH CLARITY</p><h2>Search routes across Rwanda.</h2><p>Choose a departure point and destination to see matching sample journeys.</p></div>
@@ -326,8 +352,10 @@ export default function App() {
         {showResults && <div className="results" id="results"><div className="results-title"><div><small>SEARCH RESULTS</small><h3>{matches.length} sample {matches.length === 1 ? 'route' : 'routes'} found</h3></div><button onClick={() => setShowResults(false)}>Close ×</button></div>{matches.length ? matches.map((item) => <div className="result-row" key={item.to}><div><b>{item.from} <em>→</em> {item.to}</b><small>{item.area} · {item.time}</small></div><button className="button button-light" onClick={() => selectJourney(item)}>Select route</button></div>) : <p>No sample routes match. Try Kigali as your starting point.</p>}<small className="disclaimer">Demonstration routes only; these are not live departures or confirmed operator services.</small></div>}
       </section>
 
+      <span className="legacy-anchor" id="how-it-works" aria-hidden="true" />
       <section className="section how-section" id="how"><div className="section-heading"><div><p className="eyebrow">A SIMPLE JOURNEY</p><h2>How SmartTransit works.</h2><p>A straightforward experience designed to make planning easier.</p></div><span className="section-number">02 / THE PROCESS</span></div><div className="steps">{[['01','◎','Create your account','Set up a verified passenger profile before accessing account features.'],['02','⌕','Explore your journey','Review route information and compare transport options as verified data becomes available.'],['03','↗','Prepare to travel','Booking, passenger details and digital tickets will be connected in later development stages.']].map((step) => <article className="step" key={step[0]}><b>{step[0]}</b><span>{step[1]}</span><h3>{step[2]}</h3><p>{step[3]}</p></article>)}</div></section>
 
+      <span className="legacy-anchor" id="partners" aria-hidden="true" />
       <section className="agency-section" id="agencies"><div><p className="eyebrow">TRANSPORT CONNECTIONS</p><h2>Explore transport agencies in one place.</h2><p>SmartTransit is being prepared to make it easier to find transport providers serving routes across Rwanda.</p><small>Planned listings only; agency services and routes require confirmation.</small></div><div className="agency-grid">{providers.map((name, index) => <article key={name}><small>0{index + 1}</small><b>{name}</b><span>Transport agency</span></article>)}</div></section>
 
       <section className="account-section" id="account">
@@ -355,7 +383,7 @@ export default function App() {
 
       <TicketVerification user={null} onSignIn={() => { selectAccountTab('login'); document.getElementById('account')?.scrollIntoView({ block: 'start' }); }} />
 
-      <section className="about-strip"><BrandLogo className="about-logo" decorative={false} /><div><p className="eyebrow">ABOUT SMARTTRANSIT RWANDA</p><p>Our goal is to make public transport journeys easier to understand and plan, with clearer information and a more convenient digital experience for passengers.</p></div></section>
+      <section className="about-strip" id="about"><BrandLogo className="about-logo" decorative={false} /><div><p className="eyebrow">ABOUT SMARTTRANSIT RWANDA</p><p>Our goal is to make public transport journeys easier to understand and plan, with clearer information and a more convenient digital experience for passengers.</p></div></section>
       <footer className="site-footer"><a className="brand" href="#home"><BrandLogo className="brand-mark" /><span>SmartTransit <b>Rwanda</b></span></a><span>Designed for journeys across Rwanda.</span><a href="#home">Back to top ↑</a></footer>
     </main>
   );

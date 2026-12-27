@@ -9,7 +9,7 @@ test('every dashboard section round trips and can be refreshed', () => {
 });
 
 test('public page anchors are not dashboard routes', () => {
-  for (const hash of ['', '#home', '#account', '#agencies', '#ticket-check']) {
+  for (const hash of ['', '#home', '#account', '#agencies', '#ticket-check', '#top', '#main-content', '#routes', '#how-it-works', '#partners', '#about']) {
     assert.equal(readDashboardRoute(hash), null);
   }
 });

@@ -75,3 +75,41 @@
 .ticket-check-result small{font-size:10px;font-weight:800}
 @media(max-width:680px){.ticket-verification{grid-template-columns:1fr;gap:20px}}
 @media print{.demo-ticket-verify-link{display:none!important}.ticket-qr img{width:40mm;height:40mm}}
+
+
+/* Main-branch homepage refinements, reconciled with the functional portal. */
+@media (hover: hover) and (pointer: fine) {
+  body { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M4 2 L4 22 L9 17 L13 25 L17 23 L13 15 L21 15 Z' fill='%23087e75' stroke='%23ffffff' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") 4 2, auto; }
+  a, button { cursor: pointer; }
+  input, textarea { cursor: text; }
+  select, input[type=checkbox], input[type=radio] { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+}
+.skip-link {
+  position: absolute; top: -64px; left: 16px; z-index: 20;
+  padding: 10px 14px; color: #fff; background: var(--deep); border-radius: 5px;
+}
+.skip-link:focus { top: 12px; }
+.legacy-anchor { display: block; height: 0; width: 0; }
+#main-content:focus-visible { outline: 3px solid #e2b65f; outline-offset: -3px; }
+.main-nav a[aria-current="location"] { color: var(--teal); }
+.main-nav a { white-space: nowrap; }
+.hero-caption::before { content: ''; display: inline-block; width: 20px; height: 1px; margin: 0 8px 3px 0; background: #d9b15d; }
+.planner-access-note { margin: 14px 0 0; padding: 10px 12px; background: #fff8e9; border-radius: 6px; color: #594a2e; font-size: 11px; line-height: 1.5; font-weight: 700; }
+.journey-art > i::before, .journey-art > i::after, .journey-art > i > span {
+  content: ''; position: absolute; top: -5px; width: 8px; height: 8px;
+  border: 2px solid #fff; border-radius: 50%; background: #4b8d79;
+}
+.journey-art > i::before { left: 0; }
+.journey-art > i::after { right: 0; }
+.journey-art > i > span { left: 48%; }
+@media (max-width: 1120px) {
+  .site-header { height: auto; min-height: 75px; flex-wrap: wrap; gap: 12px; padding: 13px 0; }
+  .menu-toggle { display: block; margin-left: auto; border: 0; background: none; color: var(--ink); font-size: 22px; }
+  .main-nav { display: none; order: 4; width: 100%; overflow-x: auto; padding: 8px 0 12px; gap: 20px; flex-direction: row; align-items: center; }
+  .main-nav.open { display: flex; }
+  .header-actions { order: 3; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; }
+}
