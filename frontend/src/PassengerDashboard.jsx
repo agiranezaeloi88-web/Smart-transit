@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import BrandLogo from './BrandLogo.jsx';
 import PlaceSelect from './PlaceSelect.jsx';
-import { journeyPreviews, providers } from './transportData.js';
+import { journeyOptions, journeyKey } from './transportData.js';
+import { AgencySelect, ServiceFacts, ServiceDirectory } from './ServiceDirectory.jsx';
+import { findOperator, demoFareFor } from './operatorCatalog.js';
 import { passengerRequest } from './passengerApi.js';
 import { dashboardHash } from './dashboardNavigation.js';
 import { TicketQr, TicketVerification } from './TicketServices.jsx';
@@ -99,24 +101,11 @@ function BookingRows({ resource, onTicket, compact = false }) {
   </div>;
 }
 
-function Agencies({ resource }) {
-  const [query, setQuery] = useState('');
-  const data = resource.data?.agencies || [];
-  const filtered = data.filter(agency => (agency.display_name + ' ' + agency.legal_name).toLowerCase().includes(query.trim().toLowerCase()));
-  const planned = providers.filter(name => !data.some(agency => agency.display_name.toLowerCase() === name.toLowerCase()))
-    .filter(name => name.toLowerCase().includes(query.trim().toLowerCase()));
+function Agencies({ resource, onPlan, disabled }) {
   return <div className="dash-card">
-    <div className="dash-card-heading"><div><h2>Agency directory</h2><p>Verified operators from SmartTransit, plus clearly marked planned listings.</p></div></div>
-    <label className="dash-field">Search agencies<input type="search" placeholder="Search by agency name" value={query} onChange={e => setQuery(e.target.value)}/></label>
-    <ResourceState resource={resource} label="verified agencies" />
-    {!resource.loading && !resource.error && <>
-      {filtered.length > 0 ? <div className="dash-agency-grid">{filtered.map(agency => <article className="dash-agency-card" key={agency.id}>
-        <div className="dash-row-icon"><Icon name="bus"/></div><div><h3>{agency.display_name}</h3><small className="dash-status">Verified in SmartTransit</small></div>
-        <dl><div><dt>Legal name</dt><dd>{agency.legal_name}</dd></div>{agency.contact_email && <div><dt>Email</dt><dd>{agency.contact_email}</dd></div>}{agency.contact_phone && <div><dt>Phone</dt><dd>{agency.contact_phone}</dd></div>}</dl>
-      </article>)}</div> : <p className="dash-muted">{query ? 'No matching verified agencies.' : 'No verified agencies have been added yet.'}</p>}
-    </>}
-    {planned.length > 0 && <><h3 className="dash-subheading">Planned listings</h3><p className="dash-muted">These names are examples from the development preview. Their services, fares and availability are not confirmed.</p><div className="dash-agency-grid">{planned.map(name => <article className="dash-agency-card" key={name}><div className="dash-row-icon"><Icon name="bus"/></div><div><h3>{name}</h3><small>Not verified · Preview only</small></div></article>)}</div></>}
-    {!planned.length && !filtered.length && !resource.loading && !resource.error && <p className="dash-muted">Try another agency name.</p>}
+    <div className="dash-card-heading"><div><h2>Agency directory</h2><p>Verified SmartTransit agency identities and separate public route, fare and timetable references.</p></div></div>
+    <ResourceState resource={resource} label="verified agency records" />
+    <ServiceDirectory verifiedAgencies={resource.data?.agencies || []} onPlan={onPlan} disabled={disabled} />
   </div>;
 }
 
@@ -128,19 +117,21 @@ export default function PassengerDashboard({ user, route, initialJourney, onSign
   const agencies = usePassengerResource('/api/account/agencies', 0, section === 'agencies');
   const [departure, setDeparture] = useState(initialJourney?.from || 'Kigali');
   const [destination, setDestination] = useState(initialJourney?.to || '');
+  const [agencyFilter, setAgencyFilter] = useState(initialJourney?.operatorId || '');
   const [chosen, setChosen] = useState(initialJourney || null);
-  const [amount, setAmount] = useState('1000');
+  const [amount, setAmount] = useState(String(demoFareFor(initialJourney)));
   const [method, setMethod] = useState('mtn_momo');
   const [receipt, setReceipt] = useState(null);
   const [paymentError, setPaymentError] = useState('');
   const [paymentBusy, setPaymentBusy] = useState(false);
   const submitting = useRef(false);
   const [openTicket, setOpenTicket] = useState(null);
-  const visibleJourneys = journeyPreviews(departure, destination);
+  const visibleJourneys = journeyOptions(departure, destination, agencyFilter);
   const latestBookings = bookings.data?.bookings || [];
 
   function clearSelection() {
     setChosen(null);
+    setAmount('1000');
     setReceipt(null);
     setPaymentError('');
   }
@@ -158,9 +149,25 @@ export default function PassengerDashboard({ user, route, initialJourney, onSign
     clearSelection();
   }
 
+  function changeAgency(value) {
+    if (submitting.current) return;
+    setAgencyFilter(value);
+    clearSelection();
+  }
+
+  function planAgencyRoute(service) {
+    if (submitting.current) return;
+    setDeparture(service.from);
+    setDestination(service.to);
+    setAgencyFilter(service.operatorId);
+    clearSelection();
+    window.location.hash = dashboardHash('journeys');
+  }
+
   function chooseJourney(journey) {
     if (submitting.current) return;
     setChosen(journey);
+    setAmount(String(demoFareFor(journey)));
     setReceipt(null);
     setPaymentError('');
     window.requestAnimationFrame(() => document.getElementById('dashboard-checkout')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
@@ -213,21 +220,24 @@ export default function PassengerDashboard({ user, route, initialJourney, onSign
           {[['agencies','bus','Transport agencies','Browse the agency directory.'],['bookings','ticket','My bookings','View bookings and test payments.'],['verify','scan','Ticket verification','Scan or enter your demo ticket code.']].map(([id,icon,title,detail]) => <DashboardLink key={id} section={id} className="dash-service"><span className="dash-row-icon"><Icon name={icon}/></span><strong>{title}</strong><p>{detail}</p><span className="dash-service-arrow"><Icon name="arrow"/></span></DashboardLink>)}
         </div>
         <section className="dash-card"><div className="dash-card-heading"><div><h2>Recent bookings</h2><p>{bookings.data ? latestBookings.length + ' recent booking' + (latestBookings.length === 1 ? '' : 's') : 'Your passenger history'}</p></div><DashboardLink section="bookings" className="inline-link">View all →</DashboardLink></div><BookingRows resource={bookings} compact /></section>
-        <p className="dash-muted">Sample routes, test payments and demo tickets only. Live departures, fares and seat availability are not connected.</p>
+        <p className="dash-muted">Published agency route and fare references, test payments and demo tickets. Live departures and seat availability are not connected.</p>
       </>}
-      {section === 'journeys' && <><p className="dash-muted">Plan journeys between districts and bus parks, then simulate checkout. No real money is moved.</p>
-        <div className="dash-journey-layout"><section className="dash-card"><div className="dash-card-heading"><div><h2>Find a journey</h2><p>Districts and bus parks · not live schedules</p></div></div>
-          <div className="dash-filter-row"><label className="dash-field">Departure<PlaceSelect value={departure} onChange={changeDeparture} disabled={paymentBusy} /></label><label className="dash-field">Destination<PlaceSelect value={destination} onChange={changeDestination} excluded={departure} disabled={paymentBusy} placeholder="Choose destination" /></label></div>
-          <div className="dash-route-list">{visibleJourneys.map(item => <article className={'dash-route-row' + (chosen?.from === item.from && chosen?.to === item.to ? ' selected' : '')} key={item.to}><div className="dash-row-icon"><Icon name="route"/></div><div><strong>{item.from} → {item.to}</strong><small>{item.area} · {item.time}{item.previewOnly ? ' · Service not confirmed' : ''}</small></div><button className="button button-light" onClick={() => chooseJourney(item)} disabled={paymentBusy}>{chosen?.from === item.from && chosen?.to === item.to ? 'Selected' : 'Select'}</button></article>)}{!visibleJourneys.length && <p className="dash-muted">Choose a destination to preview your journey.</p>}</div>
+      {section === 'journeys' && <><p className="dash-muted">Compare agency routes, listed fares and schedule references, then try sandbox checkout. No real money is moved.</p>
+        <div className="dash-journey-layout"><section className="dash-card"><div className="dash-card-heading"><div><h2>Find a journey</h2><p>Public-source listings · not live seat availability</p></div></div>
+          <div className="dash-filter-row"><label className="dash-field">Departure<PlaceSelect value={departure} onChange={changeDeparture} disabled={paymentBusy} /></label><label className="dash-field">Destination<PlaceSelect value={destination} onChange={changeDestination} excluded={departure} disabled={paymentBusy} placeholder="Choose destination" /></label><label className="dash-field">Agency<AgencySelect value={agencyFilter} onChange={changeAgency} disabled={paymentBusy} /></label></div>
+          <div className="dash-route-list">
+            {visibleJourneys.map(item => <article className={'dash-route-row' + (chosen && journeyKey(chosen) === journeyKey(item) ? ' selected' : '')} key={journeyKey(item)}><div className="dash-row-icon"><Icon name="route"/></div><div><strong>{item.from} → {item.to}</strong><ServiceFacts service={item}/></div><button className="button button-light" onClick={() => chooseJourney(item)} disabled={paymentBusy}>{chosen && journeyKey(chosen) === journeyKey(item) ? 'Selected' : 'Select'}</button></article>)}
+            {!visibleJourneys.length && <p className="dash-muted">{agencyFilter ? 'No listed services match. Try another agency or choose All agencies.' : 'Choose a destination to preview your journey.'}</p>}
+          </div>
         </section>
         <section id="dashboard-checkout" className="dash-card dash-checkout"><h2>Test checkout</h2><p className="dash-muted">Sandbox only · not a real booking.</p>
-          {chosen ? <><h3>{chosen.from} → {chosen.to}</h3>{chosen.previewOnly && <p className="dash-muted">Planning preview only. No operator or schedule has been confirmed.</p>}<form className="sandbox-payment-form" onSubmit={pay}><label>Test fare (RWF)<input type="number" min="1" max="1000000" step="1" value={amount} disabled={paymentBusy} onChange={e => setAmount(e.target.value)} required /></label><label>Test payment method<select value={method} disabled={paymentBusy} onChange={e => setMethod(e.target.value)}>{Object.entries(paymentMethods).map(([id,label]) => <option value={id} key={id}>{label} · test</option>)}</select></label><button className="button button-teal form-submit" disabled={paymentBusy || signingOut || !!receipt} type="submit">{paymentBusy ? 'Simulating…' : receipt ? 'Test payment complete' : 'Simulate payment'}</button></form>
+          {chosen ? <><h3>{chosen.from} → {chosen.to}</h3>{chosen.operatorId ? <><p className="dash-muted">Selected listing: <strong>{findOperator(chosen.operatorId)?.name}</strong></p><ServiceFacts service={chosen}/><p className="dash-muted">The demo ticket tests your route and amount only; it does not reserve an operator, departure time or seat.</p></> : chosen.tariffOnly ? <><ServiceFacts service={chosen}/><p className="dash-muted">Tariff reference only; no agency reservation.</p></> : <p className="dash-muted">Planning preview only. No operator or schedule has been confirmed.</p>}<p className="dash-muted">Test amount uses the RURA reference when available, otherwise the listed fare or a 1,000 RWF test default. You may change it for testing.</p><form className="sandbox-payment-form" onSubmit={pay}><label>Test fare (RWF)<input type="number" min="1" max="1000000" step="1" value={amount} disabled={paymentBusy} onChange={e => setAmount(e.target.value)} required /></label><label>Test payment method<select value={method} disabled={paymentBusy} onChange={e => setMethod(e.target.value)}>{Object.entries(paymentMethods).map(([id,label]) => <option value={id} key={id}>{label} · test</option>)}</select></label><button className="button button-teal form-submit" disabled={paymentBusy || signingOut || !!receipt} type="submit">{paymentBusy ? 'Simulating…' : receipt ? 'Test payment complete' : 'Simulate payment'}</button></form>
             {paymentError && <p className="dash-error" role="alert">{paymentError} <DashboardLink section="bookings">Check booking history</DashboardLink></p>}
             {receipt && <><p className="dash-notice" role="status">Simulation successful. Your demo ticket is ready.</p><DemoTicket booking={receipt} user={user}/><DashboardLink section="bookings" className="inline-link">View my bookings →</DashboardLink></>}
           </> : <EmptyState title="Select your route" detail="Select a journey to begin the simulation."/>}
         </section></div>
       </>}
-      {section === 'agencies' && <Agencies resource={agencies}/>}
+      {section === 'agencies' && <Agencies resource={agencies} onPlan={planAgencyRoute} disabled={paymentBusy}/>}
       {section === 'bookings' && <><p className="dash-muted">Your most recent 25 bookings and payment statuses. Checkout is currently test-only.</p><section className="dash-card"><div className="dash-card-heading"><h2>Booking history</h2><button className="button button-light" onClick={() => {setOpenTicket(null); bookings.reload();}} disabled={bookings.loading}>Refresh</button></div><BookingRows resource={bookings} onTicket={row => setOpenTicket(row.booking_id)}/></section>
         {openTicket && latestBookings.some(row => row.booking_id === openTicket && row.booking_status === 'confirmed' && row.payment_status === 'succeeded') && <section className="dash-card dash-receipt"><div className="dash-card-heading"><h2>Demo ticket</h2><button className="button button-light" onClick={() => setOpenTicket(null)}>Close</button></div><DemoTicket booking={latestBookings.find(row => row.booking_id === openTicket)} user={user}/></section>}
       </>}

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { authClient } from './authClient.js';
 import BrandLogo from './BrandLogo.jsx';
 import PlaceSelect from './PlaceSelect.jsx';
-import { journeys, providers, journeyPreviews } from './transportData.js';
+import { journeys, journeyOptions, journeyKey } from './transportData.js';
+import { AgencySelect, ServiceFacts, ServiceDirectory } from './ServiceDirectory.jsx';
 import { getPassengerToken } from './passengerApi.js';
 import { TicketVerification } from './TicketServices.jsx';
 import PassengerDashboard from './PassengerDashboard.jsx';
@@ -15,6 +16,7 @@ function getSessionUser(result) {
 export default function App() {
   const [from, setFrom] = useState('Kigali');
   const [to, setTo] = useState('');
+  const [agencyFilter, setAgencyFilter] = useState('');
   const [matches, setMatches] = useState([]);
   const [showResults, setShowResults] = useState(false);
   const [tab, setTab] = useState('register');
@@ -125,9 +127,25 @@ export default function App() {
     setChosen(null);
   }
 
+  function changeAgency(value) {
+    setAgencyFilter(value);
+    setShowResults(false);
+    setChosen(null);
+  }
+
+  function compareRoute(service, filter = service.operatorId || '') {
+    setFrom(service.from);
+    setTo(service.to);
+    setAgencyFilter(filter);
+    setChosen(null);
+    setMatches(journeyOptions(service.from, service.to, filter));
+    setShowResults(true);
+    window.requestAnimationFrame(() => document.getElementById('results')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  }
+
   function searchJourneys(event) {
     event.preventDefault();
-    const found = journeyPreviews(from, to);
+    const found = journeyOptions(from, to, agencyFilter);
     setMatches(found);
     setShowResults(true);
     window.requestAnimationFrame(() => document.getElementById('results')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
@@ -295,7 +313,7 @@ export default function App() {
   function selectJourney(item) {
     setChosen(item);
     setTab('register');
-    setMessage('Create a passenger account to continue to the booking preview.');
+    setMessage(item.operator?.name ? 'Sign in or create a passenger account to continue with the ' + item.operator.name + ' route in test mode.' : 'Create a passenger account to continue to the booking preview.');
     document.getElementById('account')?.scrollIntoView({ behavior: 'smooth' });
   }
 
@@ -345,10 +363,11 @@ export default function App() {
           <form onSubmit={searchJourneys} className="planner-form">
             <label>Leaving from<PlaceSelect value={from} onChange={changeDeparture} /></label>
             <label>Going to<PlaceSelect value={to} onChange={changeDestination} excluded={from} placeholder="Choose destination" /></label>
+            <label>Transport agency<AgencySelect value={agencyFilter} onChange={changeAgency} /></label>
             <button className="button button-teal search-button" type="submit">Search journeys <span>→</span></button>
           </form>
           <p className="planner-access-note">Sign in to access bookings and demo tickets.</p>
-          <p className="disclaimer">Development preview · Live schedules and seat availability are not connected.</p>
+          <p className="disclaimer">Published route, fare and schedule references · Live availability is not connected.</p>
         </aside>
         <span className="hero-caption">RWANDA, CONNECTED ONE JOURNEY AT A TIME</span>
       </section>
@@ -357,20 +376,24 @@ export default function App() {
 
       <span className="legacy-anchor" id="routes" aria-hidden="true" />
       <section className="section" id="journeys">
-        <div className="section-heading"><div><p className="eyebrow">DISCOVER RWANDA</p><h2>Find your next journey.</h2><p>Explore sample routes connecting Kigali with destinations across the country.</p></div><a className="inline-link" href="#search">Plan a journey ↗</a></div>
-        <div className="journey-grid">{journeys.slice(0, 3).map((item, index) => <article className="journey-card" key={item.to}><div className={'journey-art art-' + (index + 1)}><span>{item.tag}</span><b>0{index + 1}</b><i aria-hidden="true"><span /></i></div><div className="journey-info"><small>{item.area}</small><h3>{item.from} <em>→</em> {item.to}</h3><p>{item.time} <span>·</span> Sample route</p><button onClick={() => selectJourney(item)}>View journey <b>→</b></button></div></article>)}</div>
+        <div className="section-heading"><div><p className="eyebrow">DISCOVER RWANDA</p><h2>Find your next journey.</h2><p>Explore popular journeys and compare published agency services.</p></div><a className="inline-link" href="#search">Plan a journey ↗</a></div>
+        <div className="journey-grid">{journeys.slice(0, 3).map((item, index) => <article className="journey-card" key={item.to}><div className={'journey-art art-' + (index + 1)}><span>{item.tag}</span><b>0{index + 1}</b><i aria-hidden="true"><span /></i></div><div className="journey-info"><small>{item.area}</small><h3>{item.from} <em>→</em> {item.to}</h3><p>{item.time} <span>·</span> Sample route</p><button onClick={() => compareRoute(item)}>View journey <b>→</b></button></div></article>)}</div>
       </section>
 
-      <section className="search-section" id="search"><div><p className="eyebrow">PLAN WITH CLARITY</p><h2>Search routes across Rwanda.</h2><p>Choose any district or listed bus park to preview a journey.</p></div>
-        <form className="route-search" onSubmit={searchJourneys}><label>From<PlaceSelect value={from} onChange={changeDeparture} /></label><label>To<PlaceSelect value={to} onChange={changeDestination} excluded={from} placeholder="Choose destination" /></label><button className="button button-teal" type="submit">Find routes →</button></form>
-        {showResults && <div className="results" id="results"><div className="results-title"><div><small>SEARCH RESULTS</small><h3>{matches.length === 1 && matches[0].previewOnly ? 'Journey planning preview' : `${matches.length} sample ${matches.length === 1 ? 'route' : 'routes'} found`}</h3></div><button onClick={() => setShowResults(false)}>Close ×</button></div>{matches.length ? matches.map((item) => <div className="result-row" key={item.to}><div><b>{item.from} <em>→</em> {item.to}</b><small>{item.area} · {item.time}{item.previewOnly ? ' · Service not confirmed' : ''}</small></div><button className="button button-light" onClick={() => selectJourney(item)}>Select route</button></div>) : <p>Choose a destination to preview your journey.</p>}<small className="disclaimer">Demonstration routes only; these are not live departures or confirmed operator services.</small></div>}
+      <section className="search-section" id="search"><div><p className="eyebrow">PLAN WITH CLARITY</p><h2>Search routes across Rwanda.</h2><p>Choose a departure and destination to compare agencies, fares and available timetable references.</p></div>
+        <form className="route-search" onSubmit={searchJourneys}><label>From<PlaceSelect value={from} onChange={changeDeparture} /></label><label>To<PlaceSelect value={to} onChange={changeDestination} excluded={from} placeholder="Choose destination" /></label><label>Agency<AgencySelect value={agencyFilter} onChange={changeAgency} /></label><button className="button button-teal" type="submit">Find routes →</button></form>
+        {showResults && <div className="results" id="results">
+          <div className="results-title"><div><small>SEARCH RESULTS</small><h3>{matches.some(item => item.published) ? matches.length + ' agency services listed' : matches.some(item => item.tariffOnly) ? 'RURA fare reference' : 'Journey planning preview'}</h3></div><button onClick={() => setShowResults(false)}>Close ×</button></div>
+          {matches.length ? matches.map(item => <div className="result-row" key={journeyKey(item)}><div><b>{item.from} <em>→</em> {item.to}</b><ServiceFacts service={item}/></div><button className="button button-light" onClick={() => selectJourney(item)}>Select for demo</button></div>) : <p>{agencyFilter ? 'No published routes match this agency and location. Try all agencies.' : 'Choose a destination to preview your journey.'}</p>}
+          <small className="disclaimer">Published information is a snapshot. Confirm current schedules and fares with the linked source. Demo checkout is not a real reservation.</small>
+        </div>}
       </section>
 
       <span className="legacy-anchor" id="how-it-works" aria-hidden="true" />
       <section className="section how-section" id="how"><div className="section-heading"><div><p className="eyebrow">A SIMPLE JOURNEY</p><h2>How SmartTransit works.</h2><p>A straightforward experience designed to make planning easier.</p></div><span className="section-number">02 / THE PROCESS</span></div><div className="steps">{[['01','◎','Create your account','Set up a verified passenger profile before accessing account features.'],['02','⌕','Explore your journey','Review route information and compare transport options as verified data becomes available.'],['03','↗','Prepare to travel','Booking, passenger details and digital tickets will be connected in later development stages.']].map((step) => <article className="step" key={step[0]}><b>{step[0]}</b><span>{step[1]}</span><h3>{step[2]}</h3><p>{step[3]}</p></article>)}</div></section>
 
       <span className="legacy-anchor" id="partners" aria-hidden="true" />
-      <section className="agency-section" id="agencies"><div><p className="eyebrow">TRANSPORT CONNECTIONS</p><h2>Explore transport agencies in one place.</h2><p>SmartTransit is being prepared to make it easier to find transport providers serving routes across Rwanda.</p><small>Planned listings only; agency services and routes require confirmation.</small></div><div className="agency-grid">{providers.map((name, index) => <article key={name}><small>0{index + 1}</small><b>{name}</b><span>Transport agency</span></article>)}</div></section>
+      <section className="agency-section" id="agencies"><div><p className="eyebrow">TRANSPORT CONNECTIONS</p><h2>Explore transport agencies in one place.</h2><p>Browse listed operators, compare their routes and fares, and check published schedule information.</p></div><ServiceDirectory onPlan={service => compareRoute(service, service.operatorId)} /></section>
 
       <section className="account-section" id="account">
         <div className="account-copy"><p className="eyebrow">YOUR SMARTTRANSIT ACCOUNT</p><h2>Your journey starts with an account.</h2><p>Create a verified passenger account using your email address. Agency and administrator permissions are assigned separately and cannot be selected during registration.</p></div>

@@ -33,3 +33,10 @@
 .dash-filter-row .dash-field{min-width:0}
 .dash-filter-row select{width:100%}
 .dash-checkout h3{overflow-wrap:anywhere}
+
+.dash-filter-row .dash-field:last-child{grid-column:1/-1}
+.dash-route-row{align-items:flex-start}
+.dash-route-row .service-facts .service-quote strong{font-size:16px}
+.dash-route-row .button{flex-shrink:0}
+.dash-checkout>.service-facts{margin:12px 0}
+@media(max-width:480px){.dash-route-row{flex-wrap:wrap}.dash-route-row>div:nth-child(2){flex-basis:calc(100% - 58px)}.dash-route-row>.button{margin-left:56px}}

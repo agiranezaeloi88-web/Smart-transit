@@ -1,3 +1,4 @@
+import { findServices, findTariffs } from './operatorCatalog.js';
 import { findLocation } from './rwandaLocations.js';
 
 export const journeys = [
@@ -20,4 +21,17 @@ export function journeyPreviews(from, to = '') {
     from, to, area: findLocation(to).region,
     time: 'Schedule not verified', tag: 'Planning preview', previewOnly: true
   }];
+}
+
+// Use published services first, preserving the original development planner
+// when no agency has documented service on a pair.
+export function journeyOptions(from, to = '', operatorId = '') {
+  const published = findServices(from, to, operatorId);
+  if (published.length || operatorId) return published;
+  const tariffs = findTariffs(from, to);
+  return tariffs.length ? tariffs : journeyPreviews(from, to);
+}
+
+export function journeyKey(item) {
+  return item.id || 'preview:' + item.from + ':' + item.to;
 }
