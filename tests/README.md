@@ -32,3 +32,15 @@ For end-to-end testing in the development environment:
    Confirm verified database identities remain distinct from public listings.
 6. Verify the exact station caveat on a town-level match, and no match/fallback
    for an uncovered route. Source links must not collect Passenger credentials.
+
+## Agency-reported live departures
+
+`node --test tests/live-departures.test.mjs` checks route/date filtering, freshness,
+seat validation, authorization query scope and conflict handling through a
+mocked database and local Express API. It never writes to Neon.
+For a database-backed end-to-end test, use an isolated development branch
+and a verified test agency (never publish test rows on a publicly used
+database). Apply migration 005, sign in as authorized staff, publish a
+departure, and check the passenger planner. Confirm 0 seats is full, stale
+counts are unknown, cancellation is visible, and changing agency membership
+blocks access. A sandbox checkout must not affect live counts.

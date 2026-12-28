@@ -1,6 +1,7 @@
 import express from 'express';
 import accountRoutes from './routes/account.js';
 import paymentRoutes from './routes/payments.js';
+import transportRoutes from './routes/transport.js';
 
 const app = express();
 
@@ -16,6 +17,7 @@ app.get('/api/health', (_req, res) => {
 
 app.use('/api/account', accountRoutes);
 app.use('/api/payments', paymentRoutes);
+app.use('/api/transport', transportRoutes);
 
 app.use((error, _req, res, _next) => {
   console.error('API error:', error.message);
