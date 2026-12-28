@@ -413,7 +413,7 @@ export default function App() {
               <button type="button" className={tab === 'register' ? 'selected' : ''} disabled={busy} onClick={() => selectAccountTab('register')}>Create account</button>
               <button type="button" className={tab === 'login' ? 'selected' : ''} disabled={busy} onClick={() => selectAccountTab('login')}>Sign in</button>
             </div>
-            <form className="account-form" key={tab} onSubmit={accountSubmit}>
+            <form className="account-form book-form-turn" key={tab} onSubmit={accountSubmit}>
               {tab === 'register' && <label>Full name<input name="name" autoComplete="name" placeholder="Your full name" minLength="2" maxLength="100" required /></label>}
               {tab === 'verify' && <><p>Verifying <strong>{pendingEmail}</strong>{otpSentAt && <><br /><small>Latest code requested at {new Date(otpSentAt).toLocaleTimeString()}</small></>}</p><label>Verification code<input name="otp" type="text" inputMode="numeric" autoComplete="one-time-code" placeholder="Enter six digits" value={otp} onChange={(event) => setOtp(event.target.value.replace(/[\s-]/g, ''))} pattern="[0-9]{6}" required disabled={busy || !otpSentAt} /></label></>}
               {tab !== 'verify' && <label>Email address<input name="email" type="email" autoComplete="email" placeholder="you@example.com" value={accountEmail} onChange={(event) => setAccountEmail(event.target.value)} required disabled={busy} /></label>}
