@@ -105,6 +105,43 @@ export default function App() {
     return () => window.cancelAnimationFrame(frame);
   }, [restoring, currentUser, hash]);
 
+  // The public site uses anchor navigation, not separate browser pages.
+  // Observe every top-level section so both anchor navigation and scrolling
+  // turn the arriving section without remounting its interactive content.
+  useEffect(() => {
+    if (restoring || currentUser || !('IntersectionObserver' in window)) return;
+    const shell = document.getElementById('home');
+    if (!shell) return;
+    const pages = [...shell.querySelectorAll(':scope > section')];
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        entry.target.classList.toggle('book-public-turn', entry.isIntersecting);
+      }
+    }, { rootMargin: '0px 0px -5% 0px', threshold: 0 });
+    pages.forEach(page => observer.observe(page));
+    return () => {
+      observer.disconnect();
+      pages.forEach(page => page.classList.remove('book-public-turn'));
+    };
+  }, [restoring, currentUser]);
+
+  // If a navigation destination is already on screen (including a legacy
+  // anchor), replay its turn without changing the scroll position or form.
+  useEffect(() => {
+    if (restoring || currentUser || !hash) return;
+    const alias = {
+      '#home': 'main-content', '#top': 'main-content',
+      '#routes': 'journeys', '#partners': 'agencies',
+      '#how-it-works': 'how'
+    };
+    const target = document.getElementById(route ? 'account' : (alias[hash] || hash.slice(1)));
+    if (!target?.classList.contains('book-public-turn')) return;
+    target.classList.remove('book-public-turn');
+    // Flush the old animation so the same keyframes can replay on this page.
+    void target.offsetWidth;
+    target.classList.add('book-public-turn');
+  }, [restoring, currentUser, hash]);
+
   useEffect(() => {
     if (currentUser) {
       if (!route) {
@@ -386,7 +423,7 @@ export default function App() {
 
       <section className="search-section" id="search"><div><p className="eyebrow">PLAN WITH CLARITY</p><h2>Search routes across Rwanda.</h2><p>Choose a departure and destination to check live agency updates and compare published reference information.</p></div>
         <form className="route-search" onSubmit={searchJourneys}><label>From<PlaceSelect value={from} onChange={changeDeparture} /></label><label>To<PlaceSelect value={to} onChange={changeDestination} excluded={from} placeholder="Choose destination" /></label><label>Agency<AgencySelect value={agencyFilter} onChange={changeAgency} /></label><button className="button button-teal" type="submit">Find routes →</button></form>
-        {showResults && <div className="results" id="results">
+        {showResults && <div className="results book-form-turn" id="results">
           <LiveDepartures from={from} to={to} operator={agencyFilter} onSignIn={date => {
             setChosen(null);
             setLiveSearch({from,to,operatorId:agencyFilter,date});
