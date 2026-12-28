@@ -42,7 +42,7 @@ Account registration, email OTP and login use Neon Managed Auth. The Express API
 
 Successful sign-in (or email verification with an authenticated session) opens a separate passenger dashboard at `#/dashboard/overview`. The dashboard restores the current section on refresh and directs unsigned users to login when opening protected links, including existing `#ticket=...` QR links.
 
-- **Plan a journey:** choose from all 30 districts and 39 named bus parks/stations, compare published agency routes, fares and schedule references, then run test checkout. See the [location catalogue and sources](docs/TRANSPORT-LOCATIONS.md).
+- **Plan a journey:** choose from all 30 districts and 39 named bus parks/stations, check date-specific agency departures and reported seat counts, compare published agency references, then run test checkout. See the [location catalogue and sources](docs/TRANSPORT-LOCATIONS.md).
 - **Transport agencies:** browse verified database agency records alongside sourced public operator profiles, with route, price and schedule links.
 - **Bookings & payments:** retrieve the signed-in passenger's latest 25 bookings and payment records and reopen demo tickets.
 - **Verify a ticket:** database-backed QR/code verification; ticket redemption stays administrator-only.
@@ -52,7 +52,7 @@ The backend still authenticates every protected request. Sandbox checkout and de
 
 ## Current preview status
 
-The homepage and journey search use a shared [public-source transport service catalogue](docs/TRANSPORT-SERVICES.md) with 73 directional agency listings and selected April 2026 RURA tariff references. Schedules and fares are snapshots, not live quotes; uncovered routes remain labelled previews. Real-time timetables, seat inventory, live booking confirmation, payments and ticket issuance are not connected yet. Do not treat demonstration data as real travel availability.
+The homepage and journey search use a shared [public-source transport service catalogue](docs/TRANSPORT-SERVICES.md) with 73 directional agency listings and selected April 2026 RURA tariff references. Schedules and fares are snapshots, not live quotes; uncovered routes remain labelled previews. Live departures and seat counts have a separate verified-agency publishing workflow with 30-second passenger refreshes. No external operator feed is authorized or connected; verified agencies must publish actual departures to populate it. Real bookings, seat reservations, payments and ticket issuance remain test-only. See [live departure setup](docs/LIVE-DEPARTURES.md). Do not treat demonstration data as real travel availability.
 
 ## Branch workflow
 

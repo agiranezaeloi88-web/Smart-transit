@@ -1,4 +1,4 @@
-export const dashboardSections = ['overview', 'journeys', 'agencies', 'bookings', 'verify', 'account'];
+export const dashboardSections = ['overview', 'journeys', 'agencies', 'bookings', 'verify', 'account', 'operations'];
 
 export function dashboardHash(section = 'overview') {
   return '#/dashboard/' + (dashboardSections.includes(section) ? section : 'overview');

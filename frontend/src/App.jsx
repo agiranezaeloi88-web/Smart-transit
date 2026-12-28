@@ -7,6 +7,7 @@ import { AgencySelect, ServiceFacts, ServiceDirectory } from './ServiceDirectory
 import { getPassengerToken } from './passengerApi.js';
 import { TicketVerification } from './TicketServices.jsx';
 import PassengerDashboard from './PassengerDashboard.jsx';
+import LiveDepartures from './LiveDepartures.jsx';
 import { dashboardHash, readDashboardRoute } from './dashboardNavigation.js';
 
 function getSessionUser(result) {
@@ -367,7 +368,7 @@ export default function App() {
             <button className="button button-teal search-button" type="submit">Search journeys <span>→</span></button>
           </form>
           <p className="planner-access-note">Sign in to access bookings and demo tickets.</p>
-          <p className="disclaimer">Published route, fare and schedule references · Live availability is not connected.</p>
+          <p className="disclaimer">Check agency-reported departures and fresh seat counts after searching.</p>
         </aside>
         <span className="hero-caption">RWANDA, CONNECTED ONE JOURNEY AT A TIME</span>
       </section>
@@ -380,10 +381,11 @@ export default function App() {
         <div className="journey-grid">{journeys.slice(0, 3).map((item, index) => <article className="journey-card" key={item.to}><div className={'journey-art art-' + (index + 1)}><span>{item.tag}</span><b>0{index + 1}</b><i aria-hidden="true"><span /></i></div><div className="journey-info"><small>{item.area}</small><h3>{item.from} <em>→</em> {item.to}</h3><p>{item.time} <span>·</span> Sample route</p><button onClick={() => compareRoute(item)}>View journey <b>→</b></button></div></article>)}</div>
       </section>
 
-      <section className="search-section" id="search"><div><p className="eyebrow">PLAN WITH CLARITY</p><h2>Search routes across Rwanda.</h2><p>Choose a departure and destination to compare agencies, fares and available timetable references.</p></div>
+      <section className="search-section" id="search"><div><p className="eyebrow">PLAN WITH CLARITY</p><h2>Search routes across Rwanda.</h2><p>Choose a departure and destination to check live agency updates and compare published reference information.</p></div>
         <form className="route-search" onSubmit={searchJourneys}><label>From<PlaceSelect value={from} onChange={changeDeparture} /></label><label>To<PlaceSelect value={to} onChange={changeDestination} excluded={from} placeholder="Choose destination" /></label><label>Agency<AgencySelect value={agencyFilter} onChange={changeAgency} /></label><button className="button button-teal" type="submit">Find routes →</button></form>
         {showResults && <div className="results" id="results">
-          <div className="results-title"><div><small>SEARCH RESULTS</small><h3>{matches.some(item => item.published) ? matches.length + ' agency services listed' : matches.some(item => item.tariffOnly) ? 'RURA fare reference' : 'Journey planning preview'}</h3></div><button onClick={() => setShowResults(false)}>Close ×</button></div>
+          <LiveDepartures from={from} to={to} operator={agencyFilter} />
+          <div className="results-title"><div><small>PUBLISHED REFERENCES</small><h3>{matches.some(item => item.published) ? matches.length + ' agency services listed' : matches.some(item => item.tariffOnly) ? 'RURA fare reference' : 'Journey planning preview'}</h3></div><button onClick={() => setShowResults(false)}>Close ×</button></div>
           {matches.length ? matches.map(item => <div className="result-row" key={journeyKey(item)}><div><b>{item.from} <em>→</em> {item.to}</b><ServiceFacts service={item}/></div><button className="button button-light" onClick={() => selectJourney(item)}>Select for demo</button></div>) : <p>{agencyFilter ? 'No published routes match this agency and location. Try all agencies.' : 'Choose a destination to preview your journey.'}</p>}
           <small className="disclaimer">Published information is a snapshot. Confirm current schedules and fares with the linked source. Demo checkout is not a real reservation.</small>
         </div>}

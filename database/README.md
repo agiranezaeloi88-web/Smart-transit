@@ -36,4 +36,4 @@ The API verifies tokens against the branch's JWKS endpoint and validates the JWT
 - Passwords and login sessions are managed by Neon Auth; SmartTransit does not store user passwords.
 - Never commit `backend/.env`, `frontend/.env.local`, connection strings, or secret keys.
 - Use HTTPS for deployed applications.
-- The current routes and agency listings in the frontend are demonstration data, not confirmed live departures or bookings.
+- Migration `005_live_departures.sql` creates a separate agency-reported departure and seat-inventory table. No automatic seed or write to existing bookings is performed. [Live departure setup](../docs/LIVE-DEPARTURES.md) describes verification, publishing and limitations. Published route references are separate from live departures.
