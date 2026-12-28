@@ -1,3 +1,5 @@
+import { findLocation } from './rwandaLocations.js';
+
 export const journeys = [
   { from: 'Kigali', to: 'Huye', area: 'Southern Province', time: 'About 3 hours', tag: 'Popular route' },
   { from: 'Kigali', to: 'Musanze', area: 'Northern Province', time: 'About 2.5 hours', tag: 'Explore Rwanda' },
@@ -7,3 +9,15 @@ export const journeys = [
   { from: 'Kigali', to: 'Nyagatare', area: 'Eastern Province', time: 'About 3.5 hours', tag: 'Discover' }
 ];
 export const providers = ['Stella', 'Virunga', 'RTCF', 'Horizon'];
+
+// Preserve curated sample routes; any other pair is a planning-only preview.
+// Never infer operator service, fare, duration or availability from locations.
+export function journeyPreviews(from, to = '') {
+  if (!findLocation(from) || (to && (!findLocation(to) || from === to))) return [];
+  const samples = journeys.filter(item => item.from === from && (!to || item.to === to));
+  if (samples.length || !to) return samples;
+  return [{
+    from, to, area: findLocation(to).region,
+    time: 'Schedule not verified', tag: 'Planning preview', previewOnly: true
+  }];
+}

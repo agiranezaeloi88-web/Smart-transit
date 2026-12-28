@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { authClient } from './authClient.js';
 import BrandLogo from './BrandLogo.jsx';
-import { journeys, providers } from './transportData.js';
+import PlaceSelect from './PlaceSelect.jsx';
+import { journeys, providers, journeyPreviews } from './transportData.js';
 import { getPassengerToken } from './passengerApi.js';
 import { TicketVerification } from './TicketServices.jsx';
 import PassengerDashboard from './PassengerDashboard.jsx';
@@ -111,12 +112,25 @@ export default function App() {
     }
   }, [currentUser, hash]);
 
+  function changeDeparture(value) {
+    setFrom(value);
+    if (to === value) setTo('');
+    setShowResults(false);
+    setChosen(null);
+  }
+
+  function changeDestination(value) {
+    setTo(value);
+    setShowResults(false);
+    setChosen(null);
+  }
+
   function searchJourneys(event) {
     event.preventDefault();
-    const found = journeys.filter((item) => item.from === from && (!to || item.to === to));
+    const found = journeyPreviews(from, to);
     setMatches(found);
     setShowResults(true);
-    document.getElementById('results')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    window.requestAnimationFrame(() => document.getElementById('results')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
   }
 
   // Neon is the only source of codes; requests and verification use the same client/email.
@@ -329,8 +343,8 @@ export default function App() {
         <aside className="planner">
           <div className="planner-title"><div><small>SMART JOURNEY PLANNER</small><h2>Where are you going?</h2></div><span className="planner-symbol">↗</span></div>
           <form onSubmit={searchJourneys} className="planner-form">
-            <label>Leaving from<select value={from} onChange={(e) => setFrom(e.target.value)}><option>Kigali</option><option>Huye</option><option>Musanze</option><option>Rubavu</option><option>Rwamagana</option><option>Muhanga</option></select></label>
-            <label>Going to<select value={to} onChange={(e) => setTo(e.target.value)}><option value="">Choose destination</option>{journeys.map((item) => <option key={item.to}>{item.to}</option>)}</select></label>
+            <label>Leaving from<PlaceSelect value={from} onChange={changeDeparture} /></label>
+            <label>Going to<PlaceSelect value={to} onChange={changeDestination} excluded={from} placeholder="Choose destination" /></label>
             <button className="button button-teal search-button" type="submit">Search journeys <span>→</span></button>
           </form>
           <p className="planner-access-note">Sign in to access bookings and demo tickets.</p>
@@ -347,9 +361,9 @@ export default function App() {
         <div className="journey-grid">{journeys.slice(0, 3).map((item, index) => <article className="journey-card" key={item.to}><div className={'journey-art art-' + (index + 1)}><span>{item.tag}</span><b>0{index + 1}</b><i aria-hidden="true"><span /></i></div><div className="journey-info"><small>{item.area}</small><h3>{item.from} <em>→</em> {item.to}</h3><p>{item.time} <span>·</span> Sample route</p><button onClick={() => selectJourney(item)}>View journey <b>→</b></button></div></article>)}</div>
       </section>
 
-      <section className="search-section" id="search"><div><p className="eyebrow">PLAN WITH CLARITY</p><h2>Search routes across Rwanda.</h2><p>Choose a departure point and destination to see matching sample journeys.</p></div>
-        <form className="route-search" onSubmit={searchJourneys}><label>From<select value={from} onChange={(e) => setFrom(e.target.value)}><option>Kigali</option><option>Huye</option><option>Musanze</option><option>Rubavu</option><option>Rwamagana</option><option>Muhanga</option></select></label><label>To<select value={to} onChange={(e) => setTo(e.target.value)}><option value="">Any destination</option>{journeys.map((item) => <option key={item.to}>{item.to}</option>)}</select></label><button className="button button-teal" type="submit">Find routes →</button></form>
-        {showResults && <div className="results" id="results"><div className="results-title"><div><small>SEARCH RESULTS</small><h3>{matches.length} sample {matches.length === 1 ? 'route' : 'routes'} found</h3></div><button onClick={() => setShowResults(false)}>Close ×</button></div>{matches.length ? matches.map((item) => <div className="result-row" key={item.to}><div><b>{item.from} <em>→</em> {item.to}</b><small>{item.area} · {item.time}</small></div><button className="button button-light" onClick={() => selectJourney(item)}>Select route</button></div>) : <p>No sample routes match. Try Kigali as your starting point.</p>}<small className="disclaimer">Demonstration routes only; these are not live departures or confirmed operator services.</small></div>}
+      <section className="search-section" id="search"><div><p className="eyebrow">PLAN WITH CLARITY</p><h2>Search routes across Rwanda.</h2><p>Choose any district or listed bus park to preview a journey.</p></div>
+        <form className="route-search" onSubmit={searchJourneys}><label>From<PlaceSelect value={from} onChange={changeDeparture} /></label><label>To<PlaceSelect value={to} onChange={changeDestination} excluded={from} placeholder="Choose destination" /></label><button className="button button-teal" type="submit">Find routes →</button></form>
+        {showResults && <div className="results" id="results"><div className="results-title"><div><small>SEARCH RESULTS</small><h3>{matches.length === 1 && matches[0].previewOnly ? 'Journey planning preview' : `${matches.length} sample ${matches.length === 1 ? 'route' : 'routes'} found`}</h3></div><button onClick={() => setShowResults(false)}>Close ×</button></div>{matches.length ? matches.map((item) => <div className="result-row" key={item.to}><div><b>{item.from} <em>→</em> {item.to}</b><small>{item.area} · {item.time}{item.previewOnly ? ' · Service not confirmed' : ''}</small></div><button className="button button-light" onClick={() => selectJourney(item)}>Select route</button></div>) : <p>Choose a destination to preview your journey.</p>}<small className="disclaimer">Demonstration routes only; these are not live departures or confirmed operator services.</small></div>}
       </section>
 
       <span className="legacy-anchor" id="how-it-works" aria-hidden="true" />

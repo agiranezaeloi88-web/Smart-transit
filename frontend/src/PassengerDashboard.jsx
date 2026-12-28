@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import BrandLogo from './BrandLogo.jsx';
-import { journeys, providers } from './transportData.js';
+import PlaceSelect from './PlaceSelect.jsx';
+import { journeyPreviews, providers } from './transportData.js';
 import { passengerRequest } from './passengerApi.js';
 import { dashboardHash } from './dashboardNavigation.js';
 import { TicketQr, TicketVerification } from './TicketServices.jsx';
@@ -125,6 +126,7 @@ export default function PassengerDashboard({ user, route, initialJourney, onSign
   const [revision, setRevision] = useState(0);
   const bookings = usePassengerResource('/api/payments/mine', revision, section === 'overview' || section === 'bookings');
   const agencies = usePassengerResource('/api/account/agencies', 0, section === 'agencies');
+  const [departure, setDeparture] = useState(initialJourney?.from || 'Kigali');
   const [destination, setDestination] = useState(initialJourney?.to || '');
   const [chosen, setChosen] = useState(initialJourney || null);
   const [amount, setAmount] = useState('1000');
@@ -134,8 +136,27 @@ export default function PassengerDashboard({ user, route, initialJourney, onSign
   const [paymentBusy, setPaymentBusy] = useState(false);
   const submitting = useRef(false);
   const [openTicket, setOpenTicket] = useState(null);
-  const visibleJourneys = journeys.filter(item => !destination || destination === item.to);
+  const visibleJourneys = journeyPreviews(departure, destination);
   const latestBookings = bookings.data?.bookings || [];
+
+  function clearSelection() {
+    setChosen(null);
+    setReceipt(null);
+    setPaymentError('');
+  }
+
+  function changeDeparture(value) {
+    if (submitting.current) return;
+    setDeparture(value);
+    if (destination === value) setDestination('');
+    clearSelection();
+  }
+
+  function changeDestination(value) {
+    if (submitting.current) return;
+    setDestination(value);
+    clearSelection();
+  }
 
   function chooseJourney(journey) {
     if (submitting.current) return;
@@ -194,16 +215,16 @@ export default function PassengerDashboard({ user, route, initialJourney, onSign
         <section className="dash-card"><div className="dash-card-heading"><div><h2>Recent bookings</h2><p>{bookings.data ? latestBookings.length + ' recent booking' + (latestBookings.length === 1 ? '' : 's') : 'Your passenger history'}</p></div><DashboardLink section="bookings" className="inline-link">View all →</DashboardLink></div><BookingRows resource={bookings} compact /></section>
         <p className="dash-muted">Sample routes, test payments and demo tickets only. Live departures, fares and seat availability are not connected.</p>
       </>}
-      {section === 'journeys' && <><p className="dash-muted">Explore sample journeys from Kigali, then simulate checkout. No real money is moved.</p>
-        <div className="dash-journey-layout"><section className="dash-card"><div className="dash-card-heading"><div><h2>Find a journey</h2><p>Sample routes · not live schedules</p></div></div>
-          <div className="dash-filter-row"><label className="dash-field">Departure<input value="Kigali" readOnly /></label><label className="dash-field">Destination<select value={destination} onChange={e => setDestination(e.target.value)}><option value="">All destinations</option>{journeys.map(item => <option key={item.to}>{item.to}</option>)}</select></label></div>
-          <div className="dash-route-list">{visibleJourneys.map(item => <article className={'dash-route-row' + (chosen?.to === item.to ? ' selected' : '')} key={item.to}><div className="dash-row-icon"><Icon name="route"/></div><div><strong>{item.from} → {item.to}</strong><small>{item.area} · {item.time}</small></div><button className="button button-light" onClick={() => chooseJourney(item)} disabled={paymentBusy}>{chosen?.to === item.to ? 'Selected' : 'Select'}</button></article>)}</div>
+      {section === 'journeys' && <><p className="dash-muted">Plan journeys between districts and bus parks, then simulate checkout. No real money is moved.</p>
+        <div className="dash-journey-layout"><section className="dash-card"><div className="dash-card-heading"><div><h2>Find a journey</h2><p>Districts and bus parks · not live schedules</p></div></div>
+          <div className="dash-filter-row"><label className="dash-field">Departure<PlaceSelect value={departure} onChange={changeDeparture} disabled={paymentBusy} /></label><label className="dash-field">Destination<PlaceSelect value={destination} onChange={changeDestination} excluded={departure} disabled={paymentBusy} placeholder="Choose destination" /></label></div>
+          <div className="dash-route-list">{visibleJourneys.map(item => <article className={'dash-route-row' + (chosen?.from === item.from && chosen?.to === item.to ? ' selected' : '')} key={item.to}><div className="dash-row-icon"><Icon name="route"/></div><div><strong>{item.from} → {item.to}</strong><small>{item.area} · {item.time}{item.previewOnly ? ' · Service not confirmed' : ''}</small></div><button className="button button-light" onClick={() => chooseJourney(item)} disabled={paymentBusy}>{chosen?.from === item.from && chosen?.to === item.to ? 'Selected' : 'Select'}</button></article>)}{!visibleJourneys.length && <p className="dash-muted">Choose a destination to preview your journey.</p>}</div>
         </section>
         <section id="dashboard-checkout" className="dash-card dash-checkout"><h2>Test checkout</h2><p className="dash-muted">Sandbox only · not a real booking.</p>
-          {chosen ? <><h3>{chosen.from} → {chosen.to}</h3><form className="sandbox-payment-form" onSubmit={pay}><label>Test fare (RWF)<input type="number" min="1" max="1000000" step="1" value={amount} disabled={paymentBusy} onChange={e => setAmount(e.target.value)} required /></label><label>Test payment method<select value={method} disabled={paymentBusy} onChange={e => setMethod(e.target.value)}>{Object.entries(paymentMethods).map(([id,label]) => <option value={id} key={id}>{label} · test</option>)}</select></label><button className="button button-teal form-submit" disabled={paymentBusy || signingOut || !!receipt} type="submit">{paymentBusy ? 'Simulating…' : receipt ? 'Test payment complete' : 'Simulate payment'}</button></form>
+          {chosen ? <><h3>{chosen.from} → {chosen.to}</h3>{chosen.previewOnly && <p className="dash-muted">Planning preview only. No operator or schedule has been confirmed.</p>}<form className="sandbox-payment-form" onSubmit={pay}><label>Test fare (RWF)<input type="number" min="1" max="1000000" step="1" value={amount} disabled={paymentBusy} onChange={e => setAmount(e.target.value)} required /></label><label>Test payment method<select value={method} disabled={paymentBusy} onChange={e => setMethod(e.target.value)}>{Object.entries(paymentMethods).map(([id,label]) => <option value={id} key={id}>{label} · test</option>)}</select></label><button className="button button-teal form-submit" disabled={paymentBusy || signingOut || !!receipt} type="submit">{paymentBusy ? 'Simulating…' : receipt ? 'Test payment complete' : 'Simulate payment'}</button></form>
             {paymentError && <p className="dash-error" role="alert">{paymentError} <DashboardLink section="bookings">Check booking history</DashboardLink></p>}
             {receipt && <><p className="dash-notice" role="status">Simulation successful. Your demo ticket is ready.</p><DemoTicket booking={receipt} user={user}/><DashboardLink section="bookings" className="inline-link">View my bookings →</DashboardLink></>}
-          </> : <EmptyState title="Select your route" detail="Choose a sample destination to begin."/>}
+          </> : <EmptyState title="Select your route" detail="Select a journey to begin the simulation."/>}
         </section></div>
       </>}
       {section === 'agencies' && <Agencies resource={agencies}/>}

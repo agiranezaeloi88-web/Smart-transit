@@ -113,3 +113,8 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; }
 }
+
+/* District-qualified station names should not widen the planner or result cards. */
+.planner, .planner-form label, .route-search label, .planner-form select, .route-search select{min-width:0}
+.result-row>div{min-width:0;overflow-wrap:anywhere}
+.demo-ticket-journey strong{overflow-wrap:anywhere}
