@@ -216,7 +216,7 @@ export default function PassengerDashboard({ user, route, initialJourney, initia
       </nav>
       <div className="dash-sidebar-bottom"><span className="dash-test-label">Development preview</span><button className="dash-nav-link dash-signout" type="button" onClick={onSignOut} disabled={signingOut || paymentBusy}><Icon name="exit"/>{signingOut ? 'Signing out…' : 'Sign out'}</button></div>
     </aside>
-    <main className="dash-main" id="dashboard-content">
+    <main key={section} className="dash-main book-page-turn" id="dashboard-content">
       <header className="dash-header"><div><p className="dash-muted dash-breadcrumb">Passenger portal / {sections.find(item => item.id === section)?.label}</p><h1>{section === 'overview' ? 'Welcome, ' + name : sections.find(item => item.id === section)?.label}</h1></div><DashboardLink section="account" className="dash-profile-chip" aria-label="My account"><div className="dash-avatar">{name.trim().charAt(0).toUpperCase() || 'P'}</div><span><strong>{name}</strong><small>My account</small></span></DashboardLink></header>
       {accountMessage && <p className="dash-notice" role="status">{accountMessage}</p>}
       {section === 'overview' && <>
