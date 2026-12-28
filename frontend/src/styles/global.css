@@ -159,10 +159,10 @@
 /* SmartTransit interactive controls — shared motion system */
 :is(button, .button, .dash-nav-link, .dash-service, .dash-profile-chip, [role="button"],
     input[type="button"], input[type="submit"], input[type="reset"]) {
-  transition: transform 180ms cubic-bezier(.2,.75,.25,1),
+  transition: transform 260ms cubic-bezier(.2,.75,.25,1),
     background-color 180ms ease, border-color 180ms ease, color 180ms ease,
     box-shadow 180ms ease, filter 180ms ease;
-  transform-origin: center;
+  transform-origin: left center;
 }
 
 :is(.main-nav a, .hero-link, .inline-link) {
@@ -173,7 +173,7 @@
 @media (hover: hover) and (pointer: fine) {
   :is(button, .button, .dash-nav-link, .dash-service, .dash-profile-chip, [role="button"],
       input[type="button"], input[type="submit"], input[type="reset"]):not(:disabled):not([aria-disabled="true"]):hover {
-    transform: translateY(-2px);
+    transform: perspective(700px) rotateY(12deg) translateY(-1px);
     filter: brightness(.96);
   }
 
@@ -209,7 +209,7 @@
     text-decoration-thickness: 1px;
   }
   .dash-nav-link:not(:disabled):not([aria-disabled="true"]):hover {
-    transform: translateY(-1px);
+    transform: perspective(700px) rotateY(8deg) translateY(-1px);
   }
   .dash-profile-chip:not([aria-disabled="true"]):hover {
     border-color: #74ae9e;
@@ -219,7 +219,7 @@
 
 :is(button, .button, .dash-nav-link, .dash-service, .dash-profile-chip, [role="button"],
     input[type="button"], input[type="submit"], input[type="reset"]):not(:disabled):not([aria-disabled="true"]):active {
-  transform: translateY(0) scale(.98);
+  transform: perspective(700px) rotateY(18deg) scale(.98);
   filter: brightness(.91);
   transition-duration: 90ms;
 }
@@ -250,5 +250,45 @@
   }
   :is(.main-nav a, .hero-link, .inline-link) {
     transition: none !important;
+  }
+}
+
+/* Turn the visible page around its left edge, like opening a book.
+   Only newly selected dashboard sections/forms animate; scrolling and
+   data refreshes do not restart the turn. */
+.book-page-turn, .book-form-turn {
+  --st-page-turn-angle: 32deg;
+  transform-origin: left center;
+  animation: smarttransit-page-turn 520ms cubic-bezier(.22,.72,.24,1);
+  backface-visibility: hidden;
+}
+
+.book-form-turn {
+  --st-page-turn-angle: 26deg;
+  animation-duration: 400ms;
+}
+
+@keyframes smarttransit-page-turn {
+  0% {
+    transform: perspective(1400px) rotateY(var(--st-page-turn-angle));
+    opacity: .72;
+    box-shadow: 16px 12px 30px -22px rgba(16, 55, 53, .35);
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+    box-shadow: none;
+  }
+}
+
+@media (max-width: 780px) {
+  .book-page-turn, .book-form-turn { --st-page-turn-angle: 20deg; }
+}
+
+@media (prefers-reduced-motion: reduce), print {
+  .book-page-turn, .book-form-turn {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1;
   }
 }
