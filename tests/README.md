@@ -6,7 +6,7 @@ Each chunk should include clear manual verification steps until automated covera
 
 ## Passenger dashboard
 
-Run `node --test tests/*.test.mjs` to check section URLs, existing ticket QR links, district and station coverage, and preview behavior.
+Run `node --test tests/*.test.mjs` to check section URLs, existing ticket QR links, district and station coverage, operator route identities, fare and schedule references, agency filters and preview behavior.
 For end-to-end testing in the development environment:
 
 1. Open the public homepage while signed out; navigate directly to `#/dashboard/bookings` and confirm that only the login form is available.
@@ -16,3 +16,19 @@ For end-to-end testing in the development environment:
 5. In both public and signed-in planners, select a district or named bus park as departure and a different destination. Confirm that selecting the same endpoint is prevented, changing either location clears stale results/checkout, and unverified pairs are labelled as previews. Select a journey and simulate payment. Confirm the demo ticket, QR, print preview and booking history. No payment provider is contacted.
 6. Open a ticket QR while signed out, sign in, and verify the prefilled code. A passenger can check only their own ticket; redemption remains administrator-only.
 7. Sign out; verify that private views disappear and direct dashboard links require sign-in again. Test a different account to ensure previous bookings and receipts are not retained.
+
+## Transport service catalogue
+
+1. Search Kigali to Musanze on the public page; compare multiple agencies.
+2. Filter to Virunga Express; verify the 3,821 RWF fare reference, booking time
+   choices and source link. Filter to an agency without a matching service;
+   verify the empty state (not invented data).
+3. Search Kigali to Nyamagabe; Horizon's fare/reference discrepancy must be
+   labelled. Search Kigali to Rwamagana for the RURA-only reference.
+4. Select a listed service, sign in, and confirm the dashboard preserves the
+   selected service and prefills the sandbox test amount. Change either place
+   or the agency filter; the previous test selection/receipt must clear.
+5. Open Transport agencies and view an operator's route in the planner.
+   Confirm verified database identities remain distinct from public listings.
+6. Verify the exact station caveat on a town-level match, and no match/fallback
+   for an uncovered route. Source links must not collect Passenger credentials.
