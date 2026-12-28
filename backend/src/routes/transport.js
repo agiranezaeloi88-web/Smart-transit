@@ -3,16 +3,7 @@ import { pool } from '../db.js';
 import { requireNeonAuth } from '../middleware/requireNeonAuth.js';
 import { dayRange, locationScope, operatorNames, isUuid, integerBetween, validateDeparture, publicDeparture } from '../transport/liveData.js';
 
-// Membership AND an application-assigned role are required. Do not trust browser
-// roles, and do not treat a public directory listing as a verified agency.
-const staffScope = (agency, userParam) => `
-  EXISTS (SELECT 1 FROM public.transport_agencies verified_agency
-    JOIN public.agency_memberships m ON m.agency_id = verified_agency.id
-    JOIN public.user_roles r ON r.user_id = m.user_id
-    WHERE verified_agency.id = ${agency} AND verified_agency.status = 'verified'
-      AND m.user_id = ${userParam}::uuid
-      AND m.membership_role IN ('owner', 'manager', 'ticket_agent')
-      AND r.role IN ('agency_owner', 'agency_staff'))`;
+import { staffScope } from '../transport/staffScope.js';
 
 const fields = 'id, agency_id, service_ref, origin, destination, departure_at, fare_amount_rwf, capacity, available_seats, status, version, updated_at';
 const qualifiedFields = fields.split(', ').map(f => 'd.' + f).join(', ');
@@ -41,8 +32,9 @@ export function makeTransportRouter({ db = pool, authenticate = requireNeonAuth,
       return res.status(400).json({ error: 'Choose different valid locations, a date within the next 90 days, and a valid agency.' });
     }
     const { rows } = await db.query(`
-      SELECT ${qualifiedFields}, a.display_name AS agency_name
+      SELECT ${qualifiedFields}, a.display_name AS agency_name, COALESCE(c.enabled, FALSE) AS reservations_enabled
       FROM public.live_departures d JOIN public.transport_agencies a ON a.id = d.agency_id
+      LEFT JOIN public.agency_booking_connections c ON c.agency_id = a.id
       WHERE a.status = 'verified' AND d.origin = ANY($1::text[]) AND d.destination = ANY($2::text[])
         AND d.departure_at >= $3::timestamptz AND d.departure_at < $4::timestamptz AND d.departure_at > NOW()
         AND (cardinality($5::text[]) = 0
@@ -59,7 +51,8 @@ export function makeTransportRouter({ db = pool, authenticate = requireNeonAuth,
   });
 
   router.get('/manage/agencies', handle(async (req, res) => {
-    const { rows } = await db.query(`SELECT id, display_name FROM public.transport_agencies a
+    const { rows } = await db.query(`SELECT a.id, a.display_name, COALESCE(c.enabled, FALSE) AS reservations_enabled FROM public.transport_agencies a
+      LEFT JOIN public.agency_booking_connections c ON c.agency_id = a.id
       WHERE ${staffScope('a.id', '$1')} ORDER BY display_name`, [req.authUser.id]);
     return res.json({ agencies: rows });
   }));

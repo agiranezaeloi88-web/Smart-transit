@@ -37,3 +37,5 @@ The API verifies tokens against the branch's JWKS endpoint and validates the JWT
 - Never commit `backend/.env`, `frontend/.env.local`, connection strings, or secret keys.
 - Use HTTPS for deployed applications.
 - Migration `005_live_departures.sql` creates a separate agency-reported departure and seat-inventory table. No automatic seed or write to existing bookings is performed. [Live departure setup](../docs/LIVE-DEPARTURES.md) describes verification, publishing and limitations. Published route references are separate from live departures.
+
+- Migration `006_agency_reservations.sql` adds default-disabled agency booking connections and passenger reservation requests. Only a trusted administrator may enable an actual approved agreement. Operator confirmations use the real agency reservation reference and reconcile its published seat count. No payment or demo-ticket rows are created. See [agency reservations](../docs/AGENCY-RESERVATIONS.md).

@@ -44,3 +44,16 @@ database). Apply migration 005, sign in as authorized staff, publish a
 departure, and check the passenger planner. Confirm 0 seats is full, stale
 counts are unknown, cancellation is visible, and changing agency membership
 blocks access. A sandbox checkout must not affect live counts.
+
+## Operator-managed reservation requests
+
+`node --test tests/agency-reservations.test.mjs` uses a mocked database and
+local Express API to validate the default-denied connection gate, fresh seat
+counts, request ownership, duplicate prevention and atomic confirmation /
+inventory rollback. No real reservations are created. In an isolated
+test branch, exercise the agency's actual approved test integration and verify
+that an external operator reservation is made before confirmation, staff
+cannot see another agency's queue, changing the departure version causes
+a conflict, withdrawal is pending-only, and the separate demo checkout
+never changes actual seats. Never populate a passenger-used database with
+test agencies, references or live schedules.

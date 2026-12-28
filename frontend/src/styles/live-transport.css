@@ -21,3 +21,12 @@
 .live-confirm input{width:16px;height:16px;flex-shrink:0;margin:2px 0;accent-color:#08766b}
 .live-actions{display:flex;gap:8px;flex-wrap:wrap}.live-publish-form>.button{justify-self:start}
 @media(max-width:560px){.live-transport{padding:12px}.live-form-grid{grid-template-columns:1fr}.live-details{flex-basis:calc(100% - 72px)}.live-status-wrap{margin-left:67px}}
+
+.live-status-wrap{display:grid;gap:7px;max-width:180px;justify-items:start}
+.live-status-wrap .button{font-size:11px;min-height:35px;padding:8px 12px}
+.reservation-form{width:100%;display:grid;gap:10px;padding:13px;border-top:1px solid #dbe8e1;background:#f6faf8;border-radius:8px}
+.reservation-reference{display:grid;gap:5px;overflow-wrap:anywhere;padding:11px;background:#e8f4ee;border-radius:8px;color:#214e40}
+.reservation-reference p{margin:0;white-space:pre-wrap}.reservation-reference small{font-size:12px}
+.live-seat-form textarea{font:inherit;padding:10px;border:1px solid #c9dcd3;border-radius:8px;min-height:70px;width:100%;resize:vertical}
+.live-seat-form .live-field:has(textarea){max-width:none}.live-seat-form .live-field:has(input[maxlength]){max-width:none}
+@media(max-width:560px){.live-status-wrap{margin-left:0;width:100%;max-width:none}.reservation-form .live-field{max-width:none}}
