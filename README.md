@@ -42,7 +42,7 @@ Account registration, email OTP and login use Neon Managed Auth. The Express API
 
 Successful sign-in (or email verification with an authenticated session) opens a separate passenger dashboard at `#/dashboard/overview`. The dashboard restores the current section on refresh and directs unsigned users to login when opening protected links, including existing `#ticket=...` QR links.
 
-- **Plan a journey:** browse the existing sample routes and run test checkout.
+- **Plan a journey:** choose from all 30 districts and 39 named bus parks/stations, preview a journey and run test checkout. See the [location catalogue and sources](docs/TRANSPORT-LOCATIONS.md).
 - **Transport agencies:** browse verified database agency records; planned listings are explicitly marked unverified.
 - **Bookings & payments:** retrieve the signed-in passenger's latest 25 bookings and payment records and reopen demo tickets.
 - **Verify a ticket:** database-backed QR/code verification; ticket redemption stays administrator-only.

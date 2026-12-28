@@ -28,3 +28,8 @@
   .passenger-shell:has(.demo-ticket)>:not(.dash-main),.dash-main:has(.demo-ticket)>:not(:has(.demo-ticket)),.dash-journey-layout:has(.demo-ticket)>:not(:has(.demo-ticket)),.dash-card:has(.demo-ticket)>:not(.demo-ticket),.passenger-shell .demo-ticket-print,.passenger-shell .demo-ticket-verify-link{display:none!important}
   .passenger-shell .demo-ticket{width:min(115mm,100%);margin:8mm auto;padding:6mm;break-inside:avoid}
 }
+
+/* Long location names fit narrow dashboard columns and mobile screens. */
+.dash-filter-row .dash-field{min-width:0}
+.dash-filter-row select{width:100%}
+.dash-checkout h3{overflow-wrap:anywhere}
