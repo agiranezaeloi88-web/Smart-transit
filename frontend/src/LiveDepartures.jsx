@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react';
 import { kigaliDate, kigaliTime, kigaliDateTime } from './liveDates.js';
+import { ReservationRequest } from './AgencyReservations.jsx';
 import './styles/live-transport.css';
 
 const POLL_MS = 30_000;
 
-export default function LiveDepartures({ from, to, operator = '' }) {
-  const [date, setDate] = useState(kigaliDate);
+export default function LiveDepartures({ from, to, operator = '', signedIn = false, passengerName = '', onSignIn, initialDate }) {
+  const [date, setDate] = useState(() => initialDate || kigaliDate());
+  const [selected, setSelected] = useState(null);
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState({ key: '', data: null, error: '', loading: true });
   const ready = !!from && !!to && from !== to && !!date;
   const query = ready ? new URLSearchParams({ from, to, date, operator }).toString() : '';
+  useEffect(() => { setSelected(null); }, [query]);
   useEffect(() => {
     if (!query) return;
     let active = true, timer, controller, inFlight = false, refreshWhenFinished = false;
@@ -64,10 +67,11 @@ export default function LiveDepartures({ from, to, operator = '' }) {
         <div className="live-list">{current.data.departures.map(item => <article className="live-row" key={item.id}>
           <div className="live-time"><strong>{kigaliTime(item.departureAt)}</strong><small>Departure</small></div>
           <div className="live-details"><strong>{item.agency}</strong><span>{item.from} → {item.to}</span><small>Service {item.serviceRef} · {Number(item.fareRwf).toLocaleString('en-RW')} RWF</small><small>Agency update: {kigaliDateTime(item.updatedAt)}</small></div>
-          <div className="live-status-wrap"><span className={'live-status live-' + item.availability}>{item.availability === 'cancelled' ? 'Cancelled' : item.availability === 'full' ? 'Full · 0 seats' : item.availability === 'available' ? item.availableSeats + ' seat' + (item.availableSeats === 1 ? '' : 's') + ' left' : 'Availability unknown'}</span></div>
+          <div className="live-status-wrap"><span className={'live-status live-' + item.availability}>{item.availability === 'cancelled' ? 'Cancelled' : item.availability === 'full' ? 'Full · 0 seats' : item.availability === 'available' ? item.availableSeats + ' seat' + (item.availableSeats === 1 ? '' : 's') + ' left' : 'Availability unknown'}</span>{item.canRequest ? <button type="button" className="button button-teal" onClick={() => signedIn ? setSelected(item.id) : onSignIn?.(date)}>{signedIn ? 'Request seat' : 'Sign in to request'}</button> : item.availability === 'available' && !item.reservationsEnabled ? <small className="live-note">Agency reservation access not enabled</small> : null}</div>
+          {signedIn && selected === item.id && <ReservationRequest key={item.id} departure={item} passengerName={passengerName} onClose={() => setSelected(null)}/>}
         </article>)}</div>
         {current.data.truncated && <p className="live-note">Showing the first 100 departures. Narrow your route or agency selection.</p>}
       </>}
-    <p className="live-note">Seat counts are agency-reported and withheld after 5 minutes without confirmation. They are not reservations. Demo payments do not hold seats.</p>
+    <p className="live-note">Seat counts are agency-reported and withheld after 5 minutes without confirmation. Only approved agencies accept seat requests. A request does not reserve a seat until the operator confirms; demo payments never reserve seats.</p>
   </section>;
 }

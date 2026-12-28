@@ -56,6 +56,8 @@ export function publicDeparture(row, now = Date.now()) {
   return {
     id: row.id, agency: row.agency_name, serviceRef: row.service_ref, from: row.origin,
     to: row.destination, departureAt: row.departure_at, fareRwf: row.fare_amount_rwf,
+    reservationsEnabled: row.reservations_enabled === true,
+    canRequest: row.reservations_enabled === true && fresh && row.available_seats > 0,
     status: row.status, updatedAt: row.updated_at, availableSeats: fresh ? row.available_seats : null,
     availability: row.status === 'cancelled' ? 'cancelled' : !fresh ? 'unknown' : row.available_seats === 0 ? 'full' : 'available'
   };

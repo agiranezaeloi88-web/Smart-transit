@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { passengerRequest } from './passengerApi.js';
 import PlaceSelect from './PlaceSelect.jsx';
+import { AgencyReservationQueue } from './AgencyReservations.jsx';
 import { kigaliDate, kigaliDateTime } from './liveDates.js';
 
 const initialForm = { serviceRef: '', from: 'Nyabugogo Bus Park (Nyarugenge)', to: '', time: '', fareRwf: '', capacity: '', availableSeats: '', confirmed: false };
@@ -100,6 +101,7 @@ export default function AgencyDepartures() {
         <div className="live-heading"><h3>Published departures</h3><button type="button" className="button button-light" disabled={busy || !ready} onClick={() => { setError(''); setRevision(v => v + 1); }}>Refresh list</button></div>
         {!ready ? <p>Choose a departure date.</p> : rows === null || loadedKey !== selectionKey ? <p className="live-note">{error ? 'Departure list unavailable.' : 'Loading departures…'}</p> : !rows.length ? <p className="live-empty">No departures published for this date.</p> : rows.map(row => <ManagedDeparture key={row.id + ':' + row.version + ':' + revision} row={row} busy={busy} onUpdate={(row, body) => mutate('/api/transport/manage/departures/' + row.id, 'PATCH', { ...body, version: row.version }, 'Departure update saved.')}/>)}
         {truncated && <p className="live-note">Showing the first 200 departures.</p>}
+        {ready && <AgencyReservationQueue key={selectionKey} agencyId={agencyId} date={date} revision={revision} enabled={agencies.find(a=>a.id===agencyId)?.reservations_enabled===true} onUpdated={()=>setRevision(n=>n+1)}/>}
       </>}
   </div>;
 }

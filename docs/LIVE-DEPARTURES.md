@@ -64,9 +64,7 @@ departures into the live table.
   refreshes. Fare is operator-reported and must be checked against applicable
   regulation by the operator.
 - Sandbox checkout and demo tickets do not change seat inventory, reserve
-  places or move real money. A future real booking integration needs atomic
-  seat holds, payment confirmation, expiry/release and reconciliation against
-  the authorized operator reservation system.
+  places or move real money. The [agency-managed reservation workflow](AGENCY-RESERVATIONS.md) is default-disabled until an operator agreement is approved. The operator remains responsible for authoritative seat allocation, ticket issue and payment. A future automatic paid booking integration needs atomic seat holds, payment confirmation, expiry/release and reconciliation.
 
 ## API
 

@@ -33,6 +33,7 @@ export default function App() {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [chosen, setChosen] = useState(null);
+  const [liveSearch, setLiveSearch] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
   async function connectPassengerProfile(user, isActive = () => true) {
     const token = await getPassengerToken();
@@ -301,6 +302,7 @@ export default function App() {
       setHash('#account');
       setCurrentUser(null);
       setChosen(null);
+      setLiveSearch(null);
       requestAnimationFrame(() => document.getElementById('account')?.scrollIntoView({ block: 'start' }));
       setTab('login');
       setMessage('You have signed out safely.');
@@ -312,6 +314,7 @@ export default function App() {
   }
 
   function selectJourney(item) {
+    setLiveSearch(null);
     setChosen(item);
     setTab('register');
     setMessage(item.operator?.name ? 'Sign in or create a passenger account to continue with the ' + item.operator.name + ' route in test mode.' : 'Create a passenger account to continue to the booking preview.');
@@ -325,7 +328,7 @@ export default function App() {
   </main>;
 
   if (currentUser) return <PassengerDashboard key={currentUser.id} user={currentUser}
-    route={route || { section: 'overview' }} initialJourney={chosen}
+    route={route || { section: 'overview' }} initialJourney={chosen} initialLiveSearch={liveSearch}
     onSignOut={signOut} signingOut={busy} accountMessage={message} />;
 
   return (
@@ -384,7 +387,12 @@ export default function App() {
       <section className="search-section" id="search"><div><p className="eyebrow">PLAN WITH CLARITY</p><h2>Search routes across Rwanda.</h2><p>Choose a departure and destination to check live agency updates and compare published reference information.</p></div>
         <form className="route-search" onSubmit={searchJourneys}><label>From<PlaceSelect value={from} onChange={changeDeparture} /></label><label>To<PlaceSelect value={to} onChange={changeDestination} excluded={from} placeholder="Choose destination" /></label><label>Agency<AgencySelect value={agencyFilter} onChange={changeAgency} /></label><button className="button button-teal" type="submit">Find routes →</button></form>
         {showResults && <div className="results" id="results">
-          <LiveDepartures from={from} to={to} operator={agencyFilter} />
+          <LiveDepartures from={from} to={to} operator={agencyFilter} onSignIn={date => {
+            setChosen(null);
+            setLiveSearch({from,to,operatorId:agencyFilter,date});
+            setTab('login');
+            window.location.hash=dashboardHash('journeys');
+          }}/>
           <div className="results-title"><div><small>PUBLISHED REFERENCES</small><h3>{matches.some(item => item.published) ? matches.length + ' agency services listed' : matches.some(item => item.tariffOnly) ? 'RURA fare reference' : 'Journey planning preview'}</h3></div><button onClick={() => setShowResults(false)}>Close ×</button></div>
           {matches.length ? matches.map(item => <div className="result-row" key={journeyKey(item)}><div><b>{item.from} <em>→</em> {item.to}</b><ServiceFacts service={item}/></div><button className="button button-light" onClick={() => selectJourney(item)}>Select for demo</button></div>) : <p>{agencyFilter ? 'No published routes match this agency and location. Try all agencies.' : 'Choose a destination to preview your journey.'}</p>}
           <small className="disclaimer">Published information is a snapshot. Confirm current schedules and fares with the linked source. Demo checkout is not a real reservation.</small>
